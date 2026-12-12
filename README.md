@@ -179,6 +179,18 @@ dotnet test
 
 The tests include a sign-in through ASP.NET Core's own OpenID Connect handler, for both methods.
 
+### Code conventions
+
+The build checks these (`.editorconfig`, `Directory.Build.props`) and fails when one is broken:
+
+- Every class is `internal sealed`. A type is `public` only where a framework needs it: Razor components and the types of their parameters, xUnit test classes and fixtures, `Program` (for `WebApplicationFactory`), and the constants project.
+- The file-scoped `namespace` comes first, the `using` directives after it.
+- Explicit types, never `var`.
+- One type per file, and the file is named after it.
+- Constants, literals and enums live in `src/BelgianOidcMock.Constants`: protocol names, parameter names, paths, error codes, messages. Test-only values are in `tests/…/TestValues.cs`.
+
+Not checked by the build: `public` classes that could be `internal`, and literals in new code. Look for those in review.
+
 ### Branches
 
 ```

@@ -1,9 +1,7 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
+  <!-- Settings: Directory.Build.props. -->
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
-    <ImplicitUsings>enable</ImplicitUsings>
-    <Nullable>enable</Nullable>
     <IsPackable>false</IsPackable>
   </PropertyGroup>
 
@@ -22,6 +20,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\BelgianOidcMock\BelgianOidcMock.csproj" />
+    <ProjectReference Include="..\..\src\BelgianOidcMock.Constants\BelgianOidcMock.Constants.csproj" />
   </ItemGroup>
 
 </Project>

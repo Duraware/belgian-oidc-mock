@@ -1,0 +1,18 @@
+<Project>
+
+  <!-- Shared by every project. Code style from .editorconfig is checked at build time and breaks the build. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+
+  <!-- Only for the one-type-per-file rule (SA1402, SA1649); every other StyleCop rule is off in .editorconfig. -->
+  <ItemGroup>
+    <PackageReference Include="StyleCop.Analyzers" Version="1.3.180" PrivateAssets="all" />
+  </ItemGroup>
+
+</Project>

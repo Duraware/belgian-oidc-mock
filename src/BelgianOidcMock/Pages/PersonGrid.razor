@@ -1,16 +1,13 @@
-@* One section of test persons on the sign-in page: a button per person. *@
-
-@if (people.Count > 0)
+@if (People.Count > 0)
 {
     <h2>@Title</h2>
     <div class="grid">
-        @foreach (var person in people)
+        @foreach (PersonRow person in People)
         {
-            var claims = Catalog.ResolveClaims(person);
-            <button class="person" name="mock_person" value="@person.Id">
+            <button class="person" name="@MockParameterNames.Person" value="@person.Id">
                 <span class="id">@person.Id</span>
-                <strong>@(claims["name"].ToDisplay())</strong>
-                <span>@(claims["birthdate"].ToDisplay()) · @(claims["gender"].ToDisplay())</span>
+                <strong>@person.Name</strong>
+                <span>@person.Birthdate · @person.GenderText</span>
                 @if (person.Description.Length > 0)
                 {
                     <span class="note">@person.Description</span>
@@ -18,19 +15,4 @@
             </button>
         }
     </div>
-}
-
-@code {
-    private List<TestPerson> people = [];
-
-    [Parameter, EditorRequired]
-    public string Title { get; set; } = "";
-
-    [Parameter, EditorRequired]
-    public PersonCatalog Catalog { get; set; } = default!;
-
-    [Parameter, EditorRequired]
-    public IEnumerable<TestPerson> People { get; set; } = [];
-
-    protected override void OnParametersSet() => people = People.ToList();
 }

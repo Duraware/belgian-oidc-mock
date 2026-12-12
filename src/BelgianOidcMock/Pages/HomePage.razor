@@ -1,4 +1,3 @@
-@* The start page: what this is, how to connect, and the test persons with their subjects. *@
 @preservewhitespace true
 
 <PageShell Title="Home">
@@ -14,8 +13,8 @@
     <div class="table-wrap">
         <table>
             <tr><th>Issuer</th><td><code>@Issuer</code></td></tr>
-            <tr><th>Discovery</th><td><a href="@($"{Issuer}/.well-known/openid-configuration")"><code>@Issuer/.well-known/openid-configuration</code></a></td></tr>
-            <tr><th>Test persons (JSON)</th><td><a href="@($"{Issuer}/persons")"><code>@Issuer/persons</code></a></td></tr>
+            <tr><th>Discovery</th><td><a href="@(Issuer + EndpointPaths.Discovery)"><code>@(Issuer + EndpointPaths.Discovery)</code></a></td></tr>
+            <tr><th>Test persons (JSON)</th><td><a href="@(Issuer + EndpointPaths.Persons)"><code>@(Issuer + EndpointPaths.Persons)</code></a></td></tr>
         </table>
     </div>
 
@@ -53,16 +52,15 @@
     <div class="table-wrap">
         <table>
             <tr><th>Id</th><th>name</th><th>birthdate</th><th>gender</th><th>sub (itsme)</th><th>sub (eid)</th><th>Notes</th></tr>
-            @foreach (var person in Catalog.All)
+            @foreach (PersonRow person in Persons)
             {
-                var claims = Catalog.ResolveClaims(person);
                 <tr>
                     <td><code>@person.Id</code></td>
-                    <td>@(claims["name"].ToDisplay())</td>
-                    <td>@(claims["birthdate"].ToDisplay())</td>
-                    <td>@(claims["gender"].ToDisplay())</td>
-                    <td><code>@PersonCatalog.SubjectFor(SignInMethods.Itsme, person.Id)</code></td>
-                    <td><code>@PersonCatalog.SubjectFor(SignInMethods.Eid, person.Id)</code></td>
+                    <td>@person.Name</td>
+                    <td>@person.Birthdate</td>
+                    <td>@person.GenderText</td>
+                    <td><code>@person.ItsmeSubject</code></td>
+                    <td><code>@person.EidSubject</code></td>
                     <td>
                         @if (person.Broken)
                         {
@@ -75,11 +73,3 @@
         </table>
     </div>
 </PageShell>
-
-@code {
-    [Parameter, EditorRequired]
-    public string Issuer { get; set; } = "";
-
-    [Parameter, EditorRequired]
-    public PersonCatalog Catalog { get; set; } = default!;
-}

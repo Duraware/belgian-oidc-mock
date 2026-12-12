@@ -1,14 +1,4 @@
-@* Shown instead of redirecting when the client or redirect URI cannot be trusted. *@
-
 <PageShell Title="@Title">
     <h1>@Title</h1>
     <p class="error">@Message</p>
 </PageShell>
-
-@code {
-    [Parameter, EditorRequired]
-    public string Title { get; set; } = "";
-
-    [Parameter, EditorRequired]
-    public string Message { get; set; } = "";
-}

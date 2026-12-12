@@ -1,18 +1,45 @@
 namespace BelgianOidcMock;
 
-/// <summary>The sign-in methods the mock pretends to offer. The chosen one is returned in the <c>acr</c> claim.</summary>
-public static class SignInMethods
+using BelgianOidcMock.Constants.Mock;
+
+/// <summary>Converts <see cref="SignInMethod"/> to and from its wire value (the <c>acr</c> claim).</summary>
+internal static class SignInMethods
 {
-    public const string Itsme = "itsme";
-    public const string Eid = "eid";
+    public static readonly IReadOnlyList<SignInMethod> All = [SignInMethod.Itsme, SignInMethod.Eid];
 
-    public static readonly IReadOnlyList<string> All = [Itsme, Eid];
+    public static string ToValue(this SignInMethod method) =>
+        method == SignInMethod.Eid ? SignInMethodValues.Eid : SignInMethodValues.Itsme;
 
-    public static bool IsKnown(string? value) => value is Itsme or Eid;
+    public static string ToLabel(this SignInMethod method) =>
+        method == SignInMethod.Eid ? SignInMethodValues.EidLabel : SignInMethodValues.ItsmeLabel;
 
-    public static string Label(string method) => method == Eid ? "Belgian eID (mock)" : "itsme (mock)";
+    public static bool TryParse(string? value, out SignInMethod method)
+    {
+        switch (value)
+        {
+            case SignInMethodValues.Itsme:
+                method = SignInMethod.Itsme;
+                return true;
+            case SignInMethodValues.Eid:
+                method = SignInMethod.Eid;
+                return true;
+            default:
+                method = SignInMethod.Itsme;
+                return false;
+        }
+    }
 
     /// <summary>The first known method in an <c>acr_values</c> parameter, or <c>null</c>.</summary>
-    public static string? FromAcrValues(string? acrValues) =>
-        acrValues?.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault(IsKnown);
+    public static SignInMethod? FromAcrValues(string? acrValues)
+    {
+        foreach (string value in acrValues?.Split(TextValues.ValueSeparator, StringSplitOptions.RemoveEmptyEntries) ?? [])
+        {
+            if (TryParse(value, out SignInMethod method))
+            {
+                return method;
+            }
+        }
+
+        return null;
+    }
 }

@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Constants, literals and enums shared by the app and the tests. Settings: Directory.Build.props. -->
+
+</Project>
