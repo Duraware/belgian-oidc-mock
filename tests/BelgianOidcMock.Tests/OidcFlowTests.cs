@@ -220,6 +220,9 @@ public sealed class OidcFlowTests(MockFactory factory) : IClassFixture<MockFacto
 
         Assert.Equal("Wim Delvaux", token[ClaimNames.Name]!.GetValue<string>());
         Assert.Equal("1970-02-02", token[ClaimNames.Birthdate]!.GetValue<string>());
+
+        // Fixed on purpose: the same custom person must keep the same subject.
+        Assert.Equal("c5fac39000bcfa72c09b045e9447a0cd", token[ClaimNames.Subject]!.GetValue<string>());
     }
 
     [Fact]
@@ -285,6 +288,44 @@ public sealed class OidcFlowTests(MockFactory factory) : IClassFixture<MockFacto
     }
 
     [Fact]
+    public async Task Choosing_a_person_with_form_post_returns_a_self_posting_form()
+    {
+        Dictionary<string, string> form = PageForm(
+            (OidcParameterNames.ResponseMode, ProtocolValues.ResponseModeFormPost),
+            (MockParameterNames.Person, "p03"));
+
+        HttpResponseMessage response = await mock.PostAsync(EndpointPaths.AuthorizeComplete, new FormUrlEncodedContent(form));
+        string html = await response.Content.ReadAsStringAsync();
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Contains($"action=\"{TestValues.RedirectUri}\"", html, StringComparison.Ordinal);
+        Assert.Contains($"name=\"{OidcParameterNames.Code}\"", html, StringComparison.Ordinal);
+        Assert.Contains("script-src 'nonce-", response.Headers.GetValues(HeaderNames.ContentSecurityPolicy).Single(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Completing_without_a_person_shows_an_error_page()
+    {
+        HttpResponseMessage response = await mock.PostAsync(EndpointPaths.AuthorizeComplete, new FormUrlEncodedContent(PageForm()));
+        string html = await response.Content.ReadAsStringAsync();
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Null(response.Headers.Location);
+        Assert.Contains(Messages.NoPersonTitle, html, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_form_posted_authorization_request_shows_the_sign_in_page()
+    {
+        HttpResponseMessage response = await mock.PostAsync(EndpointPaths.Authorize, new FormUrlEncodedContent(PageForm()));
+        string html = await response.Content.ReadAsStringAsync();
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(PersonCount, html.Split(PersonButton).Length - 1);
+        Assert.Contains($"name=\"{OidcParameterNames.State}\" value=\"{TestValues.State}\"", html, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Cancel_returns_access_denied()
     {
         Dictionary<string, string> form = new()
@@ -299,6 +340,25 @@ public sealed class OidcFlowTests(MockFactory factory) : IClassFixture<MockFacto
         Dictionary<string, string> query = Rp.RedirectQuery(await mock.PostAsync(EndpointPaths.AuthorizeComplete, new FormUrlEncodedContent(form)));
 
         Assert.Equal(OAuthErrors.AccessDenied, query[OidcParameterNames.Error]);
+    }
+
+    /// <summary>The fields the sign-in page posts back: the original request plus the given extra fields.</summary>
+    private static Dictionary<string, string> PageForm(params (string Name, string Value)[] extra)
+    {
+        Dictionary<string, string> form = new()
+        {
+            [OidcParameterNames.ClientId] = TestValues.ClientId,
+            [OidcParameterNames.RedirectUri] = TestValues.RedirectUri,
+            [OidcParameterNames.ResponseType] = ProtocolValues.ResponseTypeCode,
+            [OidcParameterNames.Scope] = TestValues.ScopeOpenIdProfile,
+            [OidcParameterNames.State] = TestValues.State,
+        };
+        foreach ((string name, string value) in extra)
+        {
+            form[name] = value;
+        }
+
+        return form;
     }
 
     private static Dictionary<string, string?> Hint(string personId, params (string Name, string Value)[] extra)

@@ -14,16 +14,18 @@ permissions:
   contents: read
 
 jobs:
-  # main only takes pull requests from dev.
+  # main only takes pull requests from this repository's dev branch (not from a fork's branch named dev).
   branch-flow:
     if: github.event_name == 'pull_request' && github.base_ref == 'main'
     runs-on: ubuntu-latest
     steps:
       - env:
           HEAD_REF: ${{ github.head_ref }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          REPO: ${{ github.repository }}
         run: |
-          if [ "$HEAD_REF" != "dev" ]; then
-            echo "::error::Pull requests into main must come from dev, not from '$HEAD_REF'."
+          if [ "$HEAD_REF" != "dev" ] || [ "$HEAD_REPO" != "$REPO" ]; then
+            echo "::error::Pull requests into main must come from $REPO:dev, not from '$HEAD_REPO:$HEAD_REF'."
             exit 1
           fi
 
@@ -44,6 +46,10 @@ jobs:
     needs: test
     if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
+    # One image run per ref at a time, in order: otherwise an older commit that finishes last takes `latest`.
+    concurrency:
+      group: image-${{ github.ref }}
+      cancel-in-progress: false
     permissions:
       contents: read
       packages: write

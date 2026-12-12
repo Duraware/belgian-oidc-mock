@@ -21,9 +21,7 @@ internal sealed class SigningKeys
         }
         else
         {
-#pragma warning disable CA2254 // The template is a constant from the constants project.
             logger.LogWarning(Messages.LogNoSigningKey);
-#pragma warning restore CA2254
         }
 
         Key = new RsaSecurityKey(rsa);
