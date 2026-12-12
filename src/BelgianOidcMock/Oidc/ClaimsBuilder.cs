@@ -13,23 +13,28 @@ internal static class ClaimsBuilder
     /// <summary>The claims a <c>mock_&lt;claim&gt;</c> parameter may set.</summary>
     public static readonly IReadOnlyList<string> Overridable = [ClaimNames.Subject, .. ClaimNames.Profile];
 
-    public static ClaimsResult Build(
-        string personId, SignInMethod method, AuthorizeParameters parameters, PersonCatalog persons, bool allowOverrides)
+    public static ClaimsOutcome Build(
+        PersonChoice choice, SignInMethod method, AuthorizeParameters parameters, PersonCatalog persons, bool allowOverrides)
     {
-        ClaimsResult start = personId.Equals(PersonIds.Custom, StringComparison.OrdinalIgnoreCase)
-            ? CustomPerson(method, parameters)
-            : TestPerson(personId, method, persons);
-        if (start.Claims is not { } claims)
+        ClaimsOutcome start = choice switch
+        {
+            KnownPerson known => FromTestPerson(known.Id, method, persons),
+            CustomPerson => FromCustomParameters(method, parameters),
+            CancelledSignIn cancelled => cancelled,
+        };
+        if (start is not ResolvedClaims resolved)
         {
             return start;
         }
+
+        JsonObject claims = resolved.Claims;
 
         List<string> overrides = [.. Overridable.Where(claim => parameters[MockParameterNames.OverridePrefix + claim] is not null)];
         string[] omit = (parameters[MockParameterNames.Omit] ?? string.Empty)
             .Split(TextValues.ListSeparator, StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
         if ((overrides.Count > 0 || omit.Length > 0) && !allowOverrides)
         {
-            return ClaimsResult.Failure(Messages.OverridesDisabled);
+            return new ClaimsProblem(Messages.OverridesDisabled);
         }
 
         foreach (string claim in overrides)
@@ -47,16 +52,16 @@ internal static class ClaimsBuilder
         {
             if (claim == ClaimNames.Subject)
             {
-                return ClaimsResult.Failure(Messages.SubjectCannotBeOmitted);
+                return new ClaimsProblem(Messages.SubjectCannotBeOmitted);
             }
 
             claims.Remove(claim);
         }
 
-        return ClaimsResult.Success(claims);
+        return new ResolvedClaims(claims);
     }
 
-    private static ClaimsResult CustomPerson(SignInMethod method, AuthorizeParameters parameters)
+    private static ClaimsOutcome FromCustomParameters(SignInMethod method, AuthorizeParameters parameters)
     {
         string given = parameters[MockParameterNames.CustomGivenName]?.Trim() ?? string.Empty;
         string family = parameters[MockParameterNames.CustomFamilyName]?.Trim() ?? string.Empty;
@@ -64,7 +69,7 @@ internal static class ClaimsBuilder
         string gender = parameters[MockParameterNames.CustomGender]?.Trim() ?? string.Empty;
         if (given.Length == 0 && family.Length == 0)
         {
-            return ClaimsResult.Failure(Messages.CustomPersonIncomplete);
+            return new ClaimsProblem(Messages.CustomPersonIncomplete);
         }
 
         string key = string.Join(TextValues.CustomKeySeparator, PersonIds.Custom, given, family, birthdate);
@@ -85,15 +90,15 @@ internal static class ClaimsBuilder
             claims[ClaimNames.Gender] = gender;
         }
 
-        return ClaimsResult.Success(claims);
+        return new ResolvedClaims(claims);
     }
 
-    private static ClaimsResult TestPerson(string personId, SignInMethod method, PersonCatalog persons)
+    private static ClaimsOutcome FromTestPerson(string personId, SignInMethod method, PersonCatalog persons)
     {
         TestPerson? person = persons.Find(personId);
         if (person is null)
         {
-            return ClaimsResult.Failure(string.Format(CultureInfo.InvariantCulture, Messages.UnknownPersonFormat, personId));
+            return new ClaimsProblem(string.Format(CultureInfo.InvariantCulture, Messages.UnknownPersonFormat, personId));
         }
 
         JsonObject claims = new() { [ClaimNames.Subject] = PersonCatalog.SubjectFor(method, person.Id) };
@@ -102,7 +107,7 @@ internal static class ClaimsBuilder
             claims[claim.Key] = claim.Value?.DeepClone();
         }
 
-        return ClaimsResult.Success(claims);
+        return new ResolvedClaims(claims);
     }
 
     private static string FullName(string? given, string? family) =>

@@ -76,12 +76,24 @@ internal static class OidcEndpoints
         ILoggerFactory loggers)
     {
         AuthorizeParameters parameters = await AuthorizeParameters.ReadAsync(http.Request);
-        (ValidatedRequest? request, IResult? error) = Validate(http, parameters, clients);
-        if (request is null)
+        return Validate(http, parameters, clients) switch
         {
-            return error!;
-        }
+            RejectedRequest rejected => rejected.Response,
+            ValidatedRequest request => StartSignIn(http, request, parameters, persons, codes, options.Value, time, loggers),
+        };
+    }
 
+    /// <summary>Returns the error asked for with <c>mock_error</c>, signs in the <c>login_hint</c> person, or shows the sign-in page.</summary>
+    private static IResult StartSignIn(
+        HttpContext http,
+        ValidatedRequest request,
+        AuthorizeParameters parameters,
+        PersonCatalog persons,
+        AuthorizationCodeStore codes,
+        MockOptions options,
+        TimeProvider time,
+        ILoggerFactory loggers)
+    {
         if (parameters[MockParameterNames.Error] is { Length: > 0 } mockError)
         {
             return Respond(http, request, ErrorValues(mockError, parameters[MockParameterNames.ErrorDescription] ?? Messages.MockErrorDefault));
@@ -100,7 +112,7 @@ internal static class OidcEndpoints
             });
         }
 
-        return Issue(http, request, parameters, personId, method, persons, codes, options.Value, time, loggers);
+        return Issue(http, request, parameters, personId, method, persons, codes, options, time, loggers);
     }
 
     private static async Task<IResult> Complete(
@@ -113,19 +125,31 @@ internal static class OidcEndpoints
         ILoggerFactory loggers)
     {
         AuthorizeParameters parameters = await AuthorizeParameters.ReadAsync(http.Request);
-        (ValidatedRequest? request, IResult? error) = Validate(http, parameters, clients);
-        if (request is null)
+        return Validate(http, parameters, clients) switch
         {
-            return error!;
-        }
+            RejectedRequest rejected => rejected.Response,
+            ValidatedRequest request => CompleteSignIn(http, request, parameters, persons, codes, options.Value, time, loggers),
+        };
+    }
 
+    /// <summary>Signs in the person and method chosen on the sign-in page.</summary>
+    private static IResult CompleteSignIn(
+        HttpContext http,
+        ValidatedRequest request,
+        AuthorizeParameters parameters,
+        PersonCatalog persons,
+        AuthorizationCodeStore codes,
+        MockOptions options,
+        TimeProvider time,
+        ILoggerFactory loggers)
+    {
         if (parameters[MockParameterNames.Person] is not { Length: > 0 } personId)
         {
             return PageResults.Error(http, Messages.NoPersonTitle, Messages.NoPerson);
         }
 
         SignInMethods.TryParse(parameters[MockParameterNames.Method], out SignInMethod method);
-        return Issue(http, request, parameters, personId, method, persons, codes, options.Value, time, loggers);
+        return Issue(http, request, parameters, personId, method, persons, codes, options, time, loggers);
     }
 
     private static IResult Issue(
@@ -140,17 +164,26 @@ internal static class OidcEndpoints
         TimeProvider time,
         ILoggerFactory loggers)
     {
-        if (personId.Equals(PersonIds.Cancel, StringComparison.OrdinalIgnoreCase))
+        PersonChoice choice = PersonChoice.Parse(personId);
+        return ClaimsBuilder.Build(choice, method, parameters, persons, options.AllowClaimOverrides) switch
         {
-            return Respond(http, request, ErrorValues(OAuthErrors.AccessDenied, Messages.UserCancelled));
-        }
+            ResolvedClaims resolved => IssueCode(http, request, personId, method, resolved, codes, options, time, loggers),
+            ClaimsProblem problem => Respond(http, request, ErrorValues(OAuthErrors.InvalidRequest, problem.Message)),
+            CancelledSignIn => Respond(http, request, ErrorValues(OAuthErrors.AccessDenied, Messages.UserCancelled)),
+        };
+    }
 
-        ClaimsResult result = ClaimsBuilder.Build(personId, method, parameters, persons, options.AllowClaimOverrides);
-        if (result.Claims is null)
-        {
-            return Respond(http, request, ErrorValues(OAuthErrors.InvalidRequest, result.Problem!));
-        }
-
+    private static IResult IssueCode(
+        HttpContext http,
+        ValidatedRequest request,
+        string personId,
+        SignInMethod method,
+        ResolvedClaims resolved,
+        AuthorizationCodeStore codes,
+        MockOptions options,
+        TimeProvider time,
+        ILoggerFactory loggers)
+    {
         DateTimeOffset now = time.GetUtcNow();
         string code = codes.Add(new AuthorizationGrant(
             request.Client.ClientId,
@@ -161,7 +194,7 @@ internal static class OidcEndpoints
             request.CodeChallenge is null ? null : request.CodeChallengeMethod ?? ProtocolValues.PkcePlain,
             method,
             personId,
-            result.Claims,
+            resolved.Claims,
             now,
             now.AddSeconds(options.CodeLifetimeSeconds)));
 
@@ -175,19 +208,19 @@ internal static class OidcEndpoints
     /// Checks the client and redirect URI first: when either is wrong the error is shown on a page and never sent
     /// to the redirect URI. Other errors go back to the client.
     /// </summary>
-    private static (ValidatedRequest? Request, IResult? Error) Validate(HttpContext http, AuthorizeParameters parameters, ClientRegistry clients)
+    private static AuthorizeValidation Validate(HttpContext http, AuthorizeParameters parameters, ClientRegistry clients)
     {
         string? clientId = parameters[OidcParameterNames.ClientId];
         MockClient? client = clients.Find(clientId);
         if (client is null)
         {
-            return (null, PageResults.Error(http, Messages.UnknownClientTitle, Format(Messages.UnknownClientFormat, clientId)));
+            return new RejectedRequest(PageResults.Error(http, Messages.UnknownClientTitle, Format(Messages.UnknownClientFormat, clientId)));
         }
 
         string? redirectUri = parameters[OidcParameterNames.RedirectUri];
         if (redirectUri is null || !ClientRegistry.IsRedirectAllowed(client, redirectUri))
         {
-            return (null, PageResults.Error(http, Messages.RedirectNotAllowedTitle, Format(Messages.RedirectNotAllowedFormat, redirectUri, client.ClientId)));
+            return new RejectedRequest(PageResults.Error(http, Messages.RedirectNotAllowedTitle, Format(Messages.RedirectNotAllowedFormat, redirectUri, client.ClientId)));
         }
 
         string responseMode = parameters[OidcParameterNames.ResponseMode] ?? ProtocolValues.ResponseModeQuery;
@@ -226,7 +259,12 @@ internal static class OidcEndpoints
             problem = Messages.PkceMethodInvalid;
         }
 
-        return problem is null ? (request, null) : (null, Respond(http, request, ErrorValues(code, problem)));
+        if (problem is not null)
+        {
+            return new RejectedRequest(Respond(http, request, ErrorValues(code, problem)));
+        }
+
+        return request;
     }
 
     private static IResult Respond(HttpContext http, ValidatedRequest request, List<KeyValuePair<string, string?>> values)

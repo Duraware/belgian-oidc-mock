@@ -6,7 +6,7 @@
 # ---------- Build stage ----------
 # Runs on the build machine's own platform and cross-compiles for the target, so a multi-arch build
 # (linux/amd64 + linux/arm64) needs no emulation.
-FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:11.0 AS build
 ARG TARGETARCH
 ARG BUILD_CONFIGURATION=Release
 WORKDIR /src
@@ -37,7 +37,7 @@ RUN --mount=type=cache,id=nuget,target=/root/.nuget/packages,sharing=locked \
 # ---------- Final stage ----------
 # Chiseled: no shell, no package manager. The app files stay owned by root, so the app user can read
 # them but not change them.
-FROM mcr.microsoft.com/dotnet/aspnet:10.0-noble-chiseled AS final
+FROM mcr.microsoft.com/dotnet/aspnet:11.0-resolute-chiseled AS final
 WORKDIR /app
 COPY --from=build /app/publish .
 
