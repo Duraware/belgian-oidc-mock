@@ -11,6 +11,8 @@ internal static class TestValues
     public const string PublicClientId = "test-public";
     public const string PublicRedirectUri = "http://localhost:4200/callback";
     public const string PublicRedirectPattern = "http://localhost:*/callback";
+    public const string OpenClientId = "open-dev";
+    public const string OpenClientSecret = "open-dev-secret";
     public const string AppBase = "https://app.test";
     public const string State = "state-123";
     public const string Nonce = "nonce-456";
