@@ -13,13 +13,15 @@ WORKDIR /src
 ENV DOTNET_CLI_TELEMETRY_OPTOUT=true DOTNET_NOLOGO=true
 
 # Project file first, so the restore layer is reused until a package reference changes.
+# sharing=locked: a multi-arch build runs this stage once per architecture at the same time, and two
+# restores writing to one NuGet cache break each other.
 COPY ["global.json", "./"]
 COPY ["src/BelgianOidcMock/BelgianOidcMock.csproj", "src/BelgianOidcMock/"]
-RUN --mount=type=cache,id=nuget,target=/root/.nuget/packages \
+RUN --mount=type=cache,id=nuget,target=/root/.nuget/packages,sharing=locked \
     dotnet restore "src/BelgianOidcMock/BelgianOidcMock.csproj" -a $TARGETARCH
 
 COPY ["src/", "src/"]
-RUN --mount=type=cache,id=nuget,target=/root/.nuget/packages \
+RUN --mount=type=cache,id=nuget,target=/root/.nuget/packages,sharing=locked \
     dotnet publish "src/BelgianOidcMock/BelgianOidcMock.csproj" \
       -c $BUILD_CONFIGURATION \
       -a $TARGETARCH \
