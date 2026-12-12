@@ -148,9 +148,33 @@ Settings live in the `Mock` section (`appsettings.json`, or environment variable
 | `CodeLifetimeSeconds` | `120` | Lifetime of an authorization code |
 | `PersonsFile` | built-in list | Your own persons file |
 
-In a redirect URI, `*` matches letters, digits and hyphens, for example a port (`http://localhost:*/callback`).
-
 Supported: authorization code flow, PKCE (`S256`, `plain`), `query` and `form_post` response modes, `client_secret_basic`, `client_secret_post`, public clients, RS256-signed ID tokens and JWT access tokens, `/userinfo`. Not supported: implicit and hybrid flows, refresh tokens, `private_key_jwt`, encrypted tokens.
+
+### Clients
+
+Each client has a `ClientId`, an optional `ClientSecret` (leave it out for a public client, which must then use PKCE) and its `RedirectUris`. In `appsettings.json` they go under `Mock:Clients`. In a container, set them as one JSON array in `Mock__ClientsJson`; these are added to the clients from `appsettings.json` (the built-in `local-dev` and `local-public` stay). Property names are case-insensitive:
+
+```json
+[
+  {
+    "clientId": "my-app",
+    "clientSecret": "change-me",
+    "redirectUris": [
+      "https://my-app.example/signin-oidc"
+    ]
+  },
+  {
+    "clientId": "my-spa",
+    "redirectUris": [ "https://spa.example/callback" ]
+  }
+]
+```
+
+A redirect URI must match one of the listed ones exactly. A `*` matches one run of letters, digits and hyphens only, so it fits a port (`http://localhost:*/callback`) or one host label, but never a dot, a slash or a path. List the exact URIs of deployed apps, for example `https://my-app.example/signin-oidc`, rather than relying on wildcards.
+
+### Sign-out
+
+There is no `end_session_endpoint`: the mock keeps no session, so every sign-in starts fresh at the sign-in page. Signing out of an app is the app's own business, for example clearing its cookie with `SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme)`. Do not call `SignOutAsync` for the OpenID Connect scheme: without an end-session endpoint in the discovery document, that throws.
 
 ## Public instance
 
