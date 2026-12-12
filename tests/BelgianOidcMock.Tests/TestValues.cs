@@ -20,4 +20,5 @@ internal static class TestValues
     public const string ClientsJsonSetting = "Mock:ClientsJson";
     public const string AccessPasswordSetting = "Mock:AccessPassword";
     public const string AccessPassword = "throwaway-test-password";
+    public const string EnvironmentLabelSetting = "Mock:EnvironmentLabel";
 }

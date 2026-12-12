@@ -147,6 +147,7 @@ Settings live in the `Mock` section (`appsettings.json`, or environment variable
 | `TokenLifetimeMinutes` | `60` | Lifetime of ID and access tokens |
 | `CodeLifetimeSeconds` | `120` | Lifetime of an authorization code |
 | `PersonsFile` | built-in list | Your own persons file |
+| `EnvironmentLabel` | — (no banner) | Text shown as a banner on every page, for example `TST test identities` (`Mock__EnvironmentLabel`). Written as plain text, never as markup |
 | `AccessPassword` | — (no gate) | Password visitors enter once before the sign-in pages. See [Access gate](#access-gate) |
 
 Supported: authorization code flow, PKCE (`S256`, `plain`), `query` and `form_post` response modes, `client_secret_basic`, `client_secret_post`, public clients, RS256-signed ID tokens and JWT access tokens, `/userinfo`, RP-initiated logout (`end_session_endpoint`). Not supported: implicit and hybrid flows, refresh tokens, `private_key_jwt`, encrypted tokens.

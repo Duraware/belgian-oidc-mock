@@ -39,6 +39,9 @@ internal sealed class MockOptions
     /// </summary>
     public string? AccessPassword { get; set; }
 
+    /// <summary>A label shown as a banner on every page, for example "TST test identities". Empty: no banner.</summary>
+    public string? EnvironmentLabel { get; set; }
+
     /// <summary>Path to a persons file that replaces the built-in test persons.</summary>
     public string? PersonsFile { get; set; }
 }
