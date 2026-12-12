@@ -21,7 +21,7 @@ It behaves like an identity broker that offers **itsme** and the **Belgian eID**
 Real itsme and eID integrations need a contract, onboarding and real people. This mock lets you build and test the sign-in path of your app, including the hard cases, with no contract and no real people:
 
 - **The same person gets a different `sub` for itsme and for the eID**, as with a real broker, so you can test how your app links two sign-in methods to one person.
-- **30 test persons**: 10 women and 10 men with tricky but valid Belgian names and dates, plus 10 with **broken data** to test how your app rejects it.
+- **36 test persons**: 13 women and 13 men with valid Belgian names and dates (most of them tricky, some plain and common), plus 10 with **broken data** to test how your app rejects it.
 - **No sign-in page in automated tests**: `login_hint=p03` signs in at once.
 
 ## Quick start
@@ -117,6 +117,12 @@ Birthdates marked *relative* move with the calendar, so those persons keep their
 | p18 | Gérard Lefèvre | 1948-01-20 | male | Same family name as p02 |
 | p19 | Maximiliaan Alexander Frederik Vanderstraeten-Verhaegen | 1972-08-08 | male | Several given names |
 | p20 | Jan Peeters | 1981-03-12 | male | Near-namesake of p11 |
+| p21 | Els Maes | 1975-06-15 | female | Short common Flemish names |
+| p22 | Tom Claes | 1980-01-01 | male | Placeholder birthdate (1 January) |
+| p23 | Sofie Wouters | 1990-09-20 | female | Short common Flemish names |
+| p24 | Jan Willems | 1992-02-11 | male | Same family name as p16 |
+| p25 | Mia Jacobs | 1983-11-05 | female | Short common names |
+| p26 | Bart Janssens | 1990-06-30 | male | Short common Flemish names |
 
 Broken data:
 
@@ -139,24 +145,25 @@ Broken data:
 
 Settings live in the `Mock` section (`appsettings.json`, or environment variables such as `Mock__Issuer`).
 
-| Setting | Default | Meaning |
-|---|---|---|
-| `Issuer` | from the request | Public URL of the mock. Set it behind a proxy |
-| `Clients` | `local-dev`, `local-public` | Allowed clients: `ClientId`, optional `ClientSecret`, `RedirectUris`, optional `PostLogoutRedirectUris` |
-| `ClientsJson` | — | Extra clients as one JSON array, handy in containers |
-| `SigningKeyPem` | new key per start | RSA private key (PEM). Set it so tokens survive restarts |
-| `AllowClaimOverrides` | `true` | Allow the `mock_*` parameters |
-| `TokenLifetimeMinutes` | `60` | Lifetime of ID and access tokens |
-| `CodeLifetimeSeconds` | `120` | Lifetime of an authorization code |
-| `PersonsFile` | built-in list | Your own persons file |
-| `EnvironmentLabel` | — (no banner) | Text shown as a banner on every page, for example `TST test identities` (`Mock__EnvironmentLabel`). Written as plain text, never as markup |
-| `AccessPassword` | — (no gate) | Password visitors enter once before the sign-in pages. See [Access gate](#access-gate) |
+| Setting | Default | Example | Meaning |
+|---|---|---|---|
+| `Issuer` | from the request | `https://mock.example.com` | Public URL of the mock. Set it behind a proxy, and keep it fixed once apps use it |
+| `Clients` | `local-dev`, `local-public`, `open-dev` | see [Clients](#clients) | Allowed clients: `ClientId`, optional `ClientSecret`, `RedirectUris`, optional `PostLogoutRedirectUris` |
+| `ClientsJson` | — | `[{"clientId":"my-app","clientSecret":"change-me","redirectUris":["https://my-app.example/signin-oidc"]}]` | Extra clients as one JSON array, handy in containers |
+| `SigningKeyPem` | new key per start | `-----BEGIN PRIVATE KEY-----` … | RSA private key (PEM). Set it so tokens survive restarts |
+| `AllowClaimOverrides` | `true` | `false` | Allow the `mock_*` parameters |
+| `TokenLifetimeMinutes` | `60` | `15` | Lifetime of ID and access tokens |
+| `CodeLifetimeSeconds` | `120` | `300` | Lifetime of an authorization code |
+| `PersonsFile` | built-in list | `/data/persons.json` | Your own persons file |
+| `EnvironmentLabel` | — (no banner) | `TST test identities` | Text shown as a banner on every page. Written as plain text, never as markup |
+
+As environment variables, use `Mock__` and the setting name, for example `Mock__EnvironmentLabel="TST test identities"`.
 
 Supported: authorization code flow, PKCE (`S256`, `plain`), `query` and `form_post` response modes, `client_secret_basic`, `client_secret_post`, public clients, RS256-signed ID tokens and JWT access tokens, `/userinfo`, RP-initiated logout (`end_session_endpoint`). Not supported: implicit and hybrid flows, refresh tokens, `private_key_jwt`, encrypted tokens.
 
 ### Clients
 
-Each client has a `ClientId`, an optional `ClientSecret` (leave it out for a public client, which must then use PKCE), its `RedirectUris` and, optionally, its `PostLogoutRedirectUris` (see [Sign-out](#sign-out)). In `appsettings.json` they go under `Mock:Clients`. In a container, set them as one JSON array in `Mock__ClientsJson`; these are added to the clients from `appsettings.json` (the built-in `local-dev` and `local-public` stay). Property names are case-insensitive:
+Each client has a `ClientId`, an optional `ClientSecret` (leave it out for a public client, which must then use PKCE), its `RedirectUris` and, optionally, its `PostLogoutRedirectUris` (see [Sign-out](#sign-out)). In `appsettings.json` they go under `Mock:Clients`. In a container, set them as one JSON array in `Mock__ClientsJson`; these are added to the clients from `appsettings.json` (the built-in `local-dev`, `local-public` and `open-dev` stay). Property names are case-insensitive:
 
 ```json
 [
@@ -177,23 +184,7 @@ Each client has a `ClientId`, an optional `ClientSecret` (leave it out for a pub
 ]
 ```
 
-A redirect URI or post-logout redirect URI must match one of the listed ones exactly. A `*` matches one run of letters, digits and hyphens only, so it fits a port (`http://localhost:*/callback`) or one host label, but never a dot, a slash or a path. List the exact URIs of deployed apps, for example `https://my-app.example/signin-oidc`, rather than relying on wildcards.
-
-### Access gate
-
-By design anyone who can reach the mock can sign in as anyone. For a hosted test instance that only your team should use, set a password:
-
-```bash
-docker run --rm -p 8080:8080 -e Mock__AccessPassword='choose-a-long-random-one' ghcr.io/duraware/belgian-oidc-mock:latest
-```
-
-- A visitor enters it once on a small form before the home page, `/persons`, the sign-in page or a `login_hint` sign-in is served. The original `/authorize` request then continues where it was. A form-posted one continues as a GET with the same parameters.
-- The browser then gets an HttpOnly, `SameSite=Lax` cookie (`Secure` over HTTPS) valid for 12 hours. It holds an expiry and an HMAC keyed with a hash of the password, never the password, and stops working when the password changes. It survives restarts of the mock.
-- The password is read from the form body only, never from a URL. Attempts are limited to 10 a minute per client address; behind a proxy that is the proxy's address, so the limit is shared.
-- Discovery, `/jwks`, `/token`, `/userinfo`, `/end-session`, `/healthz` and the stylesheet stay open: your app's back end and health probes call them, and `/token` already needs the client's credentials.
-- When `Issuer` is set to a host other than localhost and there is no password, the mock logs a warning at start. It still starts: a public demo instance has no gate on purpose.
-
-The gate keeps strangers out of a test instance. It does **not** make the mock fit for production: anyone with the password can still sign in as anyone.
+A redirect URI or post-logout redirect URI must match one of the listed ones exactly. A `*` matches one run of letters, digits and hyphens only, so it fits a port (`http://localhost:*/callback`) or one host label, but never a dot, a slash or a path. A `**` matches a whole host name with an optional port (`https://**/signin-oidc` fits `https://app.example.com:8443/signin-oidc`), but never a slash, `@`, `?` or `#`, so the path stays fixed. On your own instance, list the exact URIs of deployed apps, for example `https://my-app.example/signin-oidc`, rather than relying on wildcards.
 
 ### Sign-out
 
@@ -217,9 +208,45 @@ app.MapGet("/signout", () => Results.SignOut(
     ["Cookies", "oidc"]));
 ```
 
+## Hosting on Azure Container Apps (free tier)
+
+The monthly free grant of Container Apps (Consumption plan) covers a mock that is used now and then, as long as it may scale to zero. What matters:
+
+- **Set `Mock__Issuer` to the public URL and never change it.** An app identifies a user by the pair *(issuer, `sub`)*: when the issuer changes, every user link the app stored breaks. The generated hostname, `https://<app>.<random-name>.<region>.azurecontainerapps.io`, belongs to the Container Apps *environment*. Deleting the app and creating it again under the same name in the same environment keeps the hostname; deleting the environment gives a new one. A custom domain avoids that, if you have one.
+- **Set `Mock__SigningKeyPem` from a secret** (`secretref:` in Container Apps). Without it, the mock makes a new key at every start, and with scale to zero it starts often: tokens issued before no longer validate. Generate the key once (`openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out signing-key.pem`) and keep it out of Git.
+- **Keep max replicas at 1.** Authorization codes live in memory, so a second replica would not know a code issued by the first.
+- **Keep min replicas at 0.** A replica that never stops counts against the free grant around the clock, and a small one (0.25 vCPU, 0.5 GiB) can use it all up in about a week and a half. Instead, wake the mock before automated tests, because the first request after idle can take about 20 seconds:
+
+  ```bash
+  curl --silent --fail --retry 10 --retry-all-errors --max-time 60 https://<your-mock>/healthz
+  ```
+
+- **A restart or a new revision drops authorization codes not yet redeemed.** A sign-in in progress at that moment fails with `invalid_grant`; start it again.
+- **Pin the image by digest** (see [Releases and image tags](#releases-and-image-tags)), so the mock changes only when you choose.
+- **Set a small budget with an alert** on the resource group, for example 1 in your billing currency. A budget only warns; it does not stop anything.
+- **Put `Mock__ClientsJson` in a secret too**: it holds client secrets. For example, a client with a sign-in and a sign-out callback:
+
+  ```json
+  [{"clientId":"my-app","clientSecret":"change-me","redirectUris":["https://my-app.example/signin-oidc"],"postLogoutRedirectUris":["https://my-app.example/signout-callback-oidc"]}]
+  ```
+
+  Property names are case-insensitive. Every client needs a `clientId` and at least one redirect URI, or the mock refuses to start. These clients are added to the built-in `local-dev` and `local-public`.
+
 ## Public instance
 
 The mock runs at https://belgian-oidc-mock.agreeabledesert-b2e75833.belgiumcentral.azurecontainerapps.io on the Azure Container Apps free tier. Every merge into `main` deploys it. It sleeps when idle, so the first request can take up to 20 seconds.
+
+Any app can use it without asking anyone, through one of the built-in clients:
+
+| Client | Secret | Sign-in callback | Sign-out callback |
+|---|---|---|---|
+| `open-dev` | `open-dev-secret` | `https://<any host>/signin-oidc`, `http://localhost:<port>/signin-oidc` | `https://<any host>/signout-callback-oidc`, `http://localhost:<port>/signout-callback-oidc` |
+| `local-dev` | `local-dev-secret` | `http(s)://localhost:<port>/signin-oidc` | `http(s)://localhost:<port>/signout-callback-oidc` |
+| `local-public` | none (PKCE) | `http(s)://localhost:<port>/callback` | `http(s)://localhost:<port>/` |
+
+`open-dev` fits a deployed ASP.NET Core app with the default callback paths, on any HTTPS host and port. An app with other paths sets them to these (in ASP.NET Core: `CallbackPath` and `SignedOutCallbackPath`), or runs its own instance with its own clients.
+
+Everyone shares `open-dev`, its secret is public and its tokens all have the audience `open-dev`, so an app cannot tell its tokens from another app's. That is fine for a mock, where anyone can sign in as anyone anyway, but it is one more reason never to trust this issuer in production.
 
 ## Development
 
@@ -257,7 +284,7 @@ feature/… or bugfix/…  ──PR──►  dev  ──PR──►  main  ─�
 | Event | Tags published to `ghcr.io/duraware/belgian-oidc-mock` |
 |---|---|
 | Merge into `main` | `latest`, `sha-<short sha>`; the public instance is then updated to `sha-<short sha>` |
-| Tag `vMAJOR.MINOR.PATCH` (for example `v1.4.0`) | `1.4.0`, `1.4`, `latest`, `sha-<short sha>` |
+| Tag `vMAJOR.MINOR.PATCH` (for example `v1.4.0`) | `1.4.0`, `1.4`, `sha-<short sha>`, and `latest` when the tagged commit is on `main` |
 | Pull request | Built for both architectures, not published |
 
 To release, after the changes are merged into `main` and its build has passed:
@@ -268,7 +295,7 @@ git tag -a v1.4.0 -m "v1.4.0"
 git push origin v1.4.0
 ```
 
-Then, optionally, create a GitHub release from the tag. Only tags of the form `vMAJOR.MINOR.PATCH` publish; others (`v1.4`, `v1.4.0-rc.1`) do not. Tag only commits on `main`: the tag build also moves `latest`.
+Then, optionally, create a GitHub release from the tag. Only tags of the form `vMAJOR.MINOR.PATCH` publish; others (`v1.4`, `v1.4.0-rc.1`) do not. Tag commits on `main`. A tag on a commit that is not on `main` publishes only its version tags, never `latest` (the job log says so). A tag on an older commit of `main` does move `latest` back to it, so tag the latest release.
 
 For a reproducible environment, pin a version, or better, its digest, which never changes even if a tag is moved:
 

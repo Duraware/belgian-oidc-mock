@@ -13,12 +13,6 @@ public static class Messages
     public const string LogoutClientMismatchTitle = "Client mismatch";
     public const string LogoutClientMismatch = "client_id does not match the client the id_token_hint was issued to.";
 
-    // Access gate
-    public const string AccessTitle = "Password required";
-    public const string AccessIntro = "This mock is protected. Enter its access password to continue.";
-    public const string AccessWrongPassword = "Wrong password.";
-    public const string AccessTooManyAttempts = "Too many attempts. Wait a minute and try again.";
-
     // Signed-out page (end session)
     public const string SignedOutTitle = "Signed out";
     public const string SignedOut = "The mock keeps no session, so there is nothing to end here. Sign out of your app as well.";
@@ -62,9 +56,6 @@ public static class Messages
     // Log messages (message templates)
     public const string LogSignedIn = "Signed in test person {PersonId} with {Method} for client {ClientId}";
     public const string LogSignedOut = "Signed out for client {ClientId}, back to {PostLogoutRedirectUri}";
-    public const string LogWrongAccessPassword = "Access gate: wrong password";
-    public const string LogNoAccessGate =
-        "The issuer {Issuer} is not on localhost and Mock:AccessPassword is not set: anyone who can reach this mock can sign in as any test person.";
     public const string LogNoSigningKey =
         "No Mock:SigningKeyPem is configured, so a new signing key was made. Tokens issued before a restart will not validate.";
 }

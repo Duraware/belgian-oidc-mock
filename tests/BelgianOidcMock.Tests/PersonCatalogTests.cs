@@ -9,16 +9,17 @@ using Microsoft.Extensions.DependencyInjection;
 
 public sealed class PersonCatalogTests(MockFactory factory) : IClassFixture<MockFactory>
 {
-    private const int PersonsPerGroup = 10;
+    private const int WomenAndMenEach = 13;
+    private const int BrokenPersons = 10;
 
     private readonly PersonCatalog persons = factory.Services.GetRequiredService<PersonCatalog>();
 
     [Fact]
-    public void Has_ten_women_ten_men_and_ten_broken_persons()
+    public void Has_thirteen_women_thirteen_men_and_ten_broken_persons()
     {
-        Assert.Equal(PersonsPerGroup, persons.All.Count(person => !person.Broken && person.Gender == Genders.Female));
-        Assert.Equal(PersonsPerGroup, persons.All.Count(person => !person.Broken && person.Gender == Genders.Male));
-        Assert.Equal(PersonsPerGroup, persons.All.Count(person => person.Broken));
+        Assert.Equal(WomenAndMenEach, persons.All.Count(person => !person.Broken && person.Gender == Genders.Female));
+        Assert.Equal(WomenAndMenEach, persons.All.Count(person => !person.Broken && person.Gender == Genders.Male));
+        Assert.Equal(BrokenPersons, persons.All.Count(person => person.Broken));
     }
 
     [Fact]
@@ -46,9 +47,23 @@ public sealed class PersonCatalogTests(MockFactory factory) : IClassFixture<Mock
     [Theory]
     [InlineData(SignInMethod.Itsme, "p01", "eda04b6d8b434245e4d750d917d0e5df")]
     [InlineData(SignInMethod.Eid, "p01", "f30405c9c033b06640463e248e5cf382")]
+    [InlineData(SignInMethod.Itsme, "p10", "276dc54aec3076d9ccd143d9cc1d2ad5")]
+    [InlineData(SignInMethod.Itsme, "p17", "40ef67b87370fc1a27916a89b496a803")]
+    [InlineData(SignInMethod.Eid, "p17", "6822bbc294c6d3939528c1e4a6a05cdf")]
+    [InlineData(SignInMethod.Itsme, "p20", "1c84352c3294092616371609143c361d")]
+    [InlineData(SignInMethod.Eid, "b03", "b861a14bd453ea3e35694fc0cf6a2d59")]
     public void Subjects_never_change(SignInMethod method, string personId, string subject)
     {
         Assert.Equal(subject, PersonCatalog.SubjectFor(method, personId));
+    }
+
+    /// <summary>The persons before p21 keep their place: new persons are only ever added after them.</summary>
+    [Fact]
+    public void Existing_persons_keep_their_order()
+    {
+        string[] first = [.. Enumerable.Range(1, 26).Select(number => string.Create(CultureInfo.InvariantCulture, $"p{number:00}"))];
+
+        Assert.Equal(first, persons.All.Take(first.Length).Select(person => person.Id));
     }
 
     [Fact]

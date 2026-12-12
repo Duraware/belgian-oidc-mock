@@ -13,6 +13,5 @@ public static class EndpointPaths
     public const string EndSession = "/end-session";
     public const string Persons = "/persons";
     public const string Health = "/healthz";
-    public const string Access = "/access";
     public const string Stylesheet = "/site.css";
 }

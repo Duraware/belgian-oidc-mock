@@ -42,6 +42,18 @@ public static class TextValues
     /// <summary>What a wildcard matches: letters, digits and hyphens only (a port or one host label, never "@", "." or "/").</summary>
     public const string RedirectWildcardPattern = "[A-Za-z0-9-]*";
 
+    /// <summary>The host wildcard in a redirect URI pattern: a whole host name, with an optional port.</summary>
+    public const string HostWildcard = "**";
+
+    /// <summary>The host wildcard as <c>Regex.Escape</c> writes it.</summary>
+    public const string EscapedHostWildcard = "\\*\\*";
+
+    /// <summary>
+    /// What a host wildcard matches: letters, digits, hyphens and dots, then optionally a colon and a port. Never "@",
+    /// "/", "?" or "#", so it cannot reach into the user info, the path or the query.
+    /// </summary>
+    public const string HostWildcardPattern = "[A-Za-z0-9.-]+(?::[0-9]{1,5})?";
+
     /// <summary>Anchors a redirect URI pattern to the whole value: <c>{0}</c> is the escaped pattern.</summary>
     public const string WholeValueRegexFormat = "^{0}$";
 
