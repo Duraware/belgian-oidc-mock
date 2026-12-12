@@ -6,7 +6,7 @@
 # ---------- Build stage ----------
 # Runs on the build machine's own platform and cross-compiles for the target, so a multi-arch build
 # (linux/amd64 + linux/arm64) needs no emulation.
-FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:11.0 AS build
 ARG TARGETARCH
 ARG BUILD_CONFIGURATION=Release
 WORKDIR /src
