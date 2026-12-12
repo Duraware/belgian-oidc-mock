@@ -4,7 +4,6 @@ namespace BelgianOidcMock.Constants.Web;
 public static class HttpValues
 {
     public const string HtmlContentType = "text/html; charset=utf-8";
-    public const string TextContentType = "text/plain; charset=utf-8";
     public const string NoStore = "no-store";
     public const string NoSniff = "nosniff";
     public const string HealthyText = "ok";

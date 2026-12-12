@@ -33,12 +33,6 @@ internal sealed class MockOptions
     /// <summary>Lifetime of an authorization code, in seconds.</summary>
     public int CodeLifetimeSeconds { get; set; } = 120;
 
-    /// <summary>
-    /// A password visitors must enter once before the home page, the persons list and the sign-in pages (including
-    /// <c>login_hint</c> sign-in). Empty: no gate. Discovery, keys, token, userinfo, end session and health stay open.
-    /// </summary>
-    public string? AccessPassword { get; set; }
-
     /// <summary>A label shown as a banner on every page, for example "TST test identities". Empty: no banner.</summary>
     public string? EnvironmentLabel { get; set; }
 
