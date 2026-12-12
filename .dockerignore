@@ -1,12 +1,19 @@
+# Keeps the build context small and free of local state. The Dockerfile copies only global.json and src/.
 **/bin/
 **/obj/
 **/TestResults/
+**/.vs/
+**/.idea/
+**/*.user
+**/appsettings.Development.json
+**/Properties/launchSettings.json
 .git/
 .github/
-.vs/
 .vscode/
-.idea/
+.claude/
 infra/
 tests/
 *.md
 *.pem
+Dockerfile
+.dockerignore

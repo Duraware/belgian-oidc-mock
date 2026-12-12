@@ -1,14 +1,43 @@
-FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
-WORKDIR /src
-COPY src/BelgianOidcMock/BelgianOidcMock.csproj src/BelgianOidcMock/
-RUN dotnet restore src/BelgianOidcMock/BelgianOidcMock.csproj
-COPY src/ src/
-RUN dotnet publish src/BelgianOidcMock/BelgianOidcMock.csproj -c Release -o /app --no-restore
+# syntax=docker/dockerfile:1
+# belgian-oidc-mock image. Build context: the repository root.
+#   docker build -t belgian-oidc-mock:dev .
+#   docker run --rm -p 8080:8080 belgian-oidc-mock:dev
 
-# Chiseled: no shell or package manager, runs as a non-root user.
-FROM mcr.microsoft.com/dotnet/aspnet:10.0-noble-chiseled
+# ---------- Build stage ----------
+# Runs on the build machine's own platform and cross-compiles for the target, so a multi-arch build
+# (linux/amd64 + linux/arm64) needs no emulation.
+FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+ARG TARGETARCH
+ARG BUILD_CONFIGURATION=Release
+WORKDIR /src
+ENV DOTNET_CLI_TELEMETRY_OPTOUT=true DOTNET_NOLOGO=true
+
+# Project file first, so the restore layer is reused until a package reference changes.
+COPY ["global.json", "./"]
+COPY ["src/BelgianOidcMock/BelgianOidcMock.csproj", "src/BelgianOidcMock/"]
+RUN --mount=type=cache,id=nuget,target=/root/.nuget/packages \
+    dotnet restore "src/BelgianOidcMock/BelgianOidcMock.csproj" -a $TARGETARCH
+
+COPY ["src/", "src/"]
+RUN --mount=type=cache,id=nuget,target=/root/.nuget/packages \
+    dotnet publish "src/BelgianOidcMock/BelgianOidcMock.csproj" \
+      -c $BUILD_CONFIGURATION \
+      -a $TARGETARCH \
+      -o /app/publish \
+      -p:UseAppHost=false \
+      --no-restore
+
+# ---------- Final stage ----------
+# Chiseled: no shell, no package manager. The app files stay owned by root, so the app user can read
+# them but not change them.
+FROM mcr.microsoft.com/dotnet/aspnet:10.0-noble-chiseled AS final
 WORKDIR /app
-COPY --from=build /app .
-ENV ASPNETCORE_HTTP_PORTS=8080
+COPY --from=build /app/publish .
+
+ENV ASPNETCORE_HTTP_PORTS=8080 \
+    ASPNETCORE_ENVIRONMENT=Production
 EXPOSE 8080
+
+# Never run as root: the non-root user (UID 1654) that the .NET images provide.
+USER $APP_UID
 ENTRYPOINT ["dotnet", "BelgianOidcMock.dll"]
