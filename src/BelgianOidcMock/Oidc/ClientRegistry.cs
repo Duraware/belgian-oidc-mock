@@ -41,7 +41,9 @@ internal sealed class ClientRegistry(IOptions<MockOptions> options)
             return string.Equals(pattern, value, StringComparison.Ordinal);
         }
 
+        // The host wildcard first: otherwise each of its two stars would be read as a single wildcard.
         string escaped = Regex.Escape(pattern)
+            .Replace(TextValues.EscapedHostWildcard, TextValues.HostWildcardPattern, StringComparison.Ordinal)
             .Replace(TextValues.EscapedRedirectWildcard, TextValues.RedirectWildcardPattern, StringComparison.Ordinal);
         string regex = string.Format(CultureInfo.InvariantCulture, TextValues.WholeValueRegexFormat, escaped);
         return Regex.IsMatch(value, regex, RegexOptions.CultureInvariant, MatchTimeout);

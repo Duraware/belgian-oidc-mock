@@ -148,7 +148,7 @@ Settings live in the `Mock` section (`appsettings.json`, or environment variable
 | Setting | Default | Example | Meaning |
 |---|---|---|---|
 | `Issuer` | from the request | `https://mock.example.com` | Public URL of the mock. Set it behind a proxy, and keep it fixed once apps use it |
-| `Clients` | `local-dev`, `local-public` | see [Clients](#clients) | Allowed clients: `ClientId`, optional `ClientSecret`, `RedirectUris`, optional `PostLogoutRedirectUris` |
+| `Clients` | `local-dev`, `local-public`, `open-dev` | see [Clients](#clients) | Allowed clients: `ClientId`, optional `ClientSecret`, `RedirectUris`, optional `PostLogoutRedirectUris` |
 | `ClientsJson` | — | `[{"clientId":"my-app","clientSecret":"change-me","redirectUris":["https://my-app.example/signin-oidc"]}]` | Extra clients as one JSON array, handy in containers |
 | `SigningKeyPem` | new key per start | `-----BEGIN PRIVATE KEY-----` … | RSA private key (PEM). Set it so tokens survive restarts |
 | `AllowClaimOverrides` | `true` | `false` | Allow the `mock_*` parameters |
@@ -163,7 +163,7 @@ Supported: authorization code flow, PKCE (`S256`, `plain`), `query` and `form_po
 
 ### Clients
 
-Each client has a `ClientId`, an optional `ClientSecret` (leave it out for a public client, which must then use PKCE), its `RedirectUris` and, optionally, its `PostLogoutRedirectUris` (see [Sign-out](#sign-out)). In `appsettings.json` they go under `Mock:Clients`. In a container, set them as one JSON array in `Mock__ClientsJson`; these are added to the clients from `appsettings.json` (the built-in `local-dev` and `local-public` stay). Property names are case-insensitive:
+Each client has a `ClientId`, an optional `ClientSecret` (leave it out for a public client, which must then use PKCE), its `RedirectUris` and, optionally, its `PostLogoutRedirectUris` (see [Sign-out](#sign-out)). In `appsettings.json` they go under `Mock:Clients`. In a container, set them as one JSON array in `Mock__ClientsJson`; these are added to the clients from `appsettings.json` (the built-in `local-dev`, `local-public` and `open-dev` stay). Property names are case-insensitive:
 
 ```json
 [
@@ -184,7 +184,7 @@ Each client has a `ClientId`, an optional `ClientSecret` (leave it out for a pub
 ]
 ```
 
-A redirect URI or post-logout redirect URI must match one of the listed ones exactly. A `*` matches one run of letters, digits and hyphens only, so it fits a port (`http://localhost:*/callback`) or one host label, but never a dot, a slash or a path. List the exact URIs of deployed apps, for example `https://my-app.example/signin-oidc`, rather than relying on wildcards.
+A redirect URI or post-logout redirect URI must match one of the listed ones exactly. A `*` matches one run of letters, digits and hyphens only, so it fits a port (`http://localhost:*/callback`) or one host label, but never a dot, a slash or a path. A `**` matches a whole host name with an optional port (`https://**/signin-oidc` fits `https://app.example.com:8443/signin-oidc`), but never a slash, `@`, `?` or `#`, so the path stays fixed. On your own instance, list the exact URIs of deployed apps, for example `https://my-app.example/signin-oidc`, rather than relying on wildcards.
 
 ### Sign-out
 
@@ -235,6 +235,18 @@ The monthly free grant of Container Apps (Consumption plan) covers a mock that i
 ## Public instance
 
 The mock runs at https://belgian-oidc-mock.agreeabledesert-b2e75833.belgiumcentral.azurecontainerapps.io on the Azure Container Apps free tier. Every merge into `main` deploys it. It sleeps when idle, so the first request can take up to 20 seconds.
+
+Any app can use it without asking anyone, through one of the built-in clients:
+
+| Client | Secret | Sign-in callback | Sign-out callback |
+|---|---|---|---|
+| `open-dev` | `open-dev-secret` | `https://<any host>/signin-oidc`, `http://localhost:<port>/signin-oidc` | `https://<any host>/signout-callback-oidc`, `http://localhost:<port>/signout-callback-oidc` |
+| `local-dev` | `local-dev-secret` | `http(s)://localhost:<port>/signin-oidc` | `http(s)://localhost:<port>/signout-callback-oidc` |
+| `local-public` | none (PKCE) | `http(s)://localhost:<port>/callback` | `http(s)://localhost:<port>/` |
+
+`open-dev` fits a deployed ASP.NET Core app with the default callback paths, on any HTTPS host and port. An app with other paths sets them to these (in ASP.NET Core: `CallbackPath` and `SignedOutCallbackPath`), or runs its own instance with its own clients.
+
+Everyone shares `open-dev`, its secret is public and its tokens all have the audience `open-dev`, so an app cannot tell its tokens from another app's. That is fine for a mock, where anyone can sign in as anyone anyway, but it is one more reason never to trust this issuer in production.
 
 ## Development
 
