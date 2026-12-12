@@ -1,12 +1,13 @@
 name: CI
 
 # Branches: feature/* and bugfix/* -> dev -> main.
-# Every pull request is tested; a merge into main (or a v* tag) publishes the Docker image.
+# Every pull request is tested; a merge into main or a release tag (vMAJOR.MINOR.PATCH) publishes the Docker image.
 
 on:
   push:
     branches: [main, dev]
-    tags: ['v*']
+    # Release tags only: vMAJOR.MINOR.PATCH, for example v1.4.0.
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
   pull_request:
     branches: [main, dev]
 
@@ -41,7 +42,9 @@ jobs:
       - run: dotnet test --no-build -c Release
 
   # Pull requests: build the image to check it, without publishing.
-  # main and v* tags: build and publish to ghcr.io. dev: no image.
+  # main: publish latest and sha-<short sha>.
+  # Release tag vMAJOR.MINOR.PATCH: publish MAJOR.MINOR.PATCH, MAJOR.MINOR, latest and sha-<short sha>.
+  # dev: no image.
   image:
     needs: test
     if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
@@ -64,8 +67,9 @@ jobs:
           images: ghcr.io/${{ github.repository }}
           tags: |
             type=ref,event=pr
-            type=raw,value=latest,enable={{is_default_branch}}
             type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=raw,value=latest,enable=${{ github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v') }}
             type=sha
       - if: env.PUBLISH == 'true'
         uses: docker/login-action@v4
