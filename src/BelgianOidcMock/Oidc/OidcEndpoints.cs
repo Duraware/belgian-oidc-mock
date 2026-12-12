@@ -165,10 +165,8 @@ internal static class OidcEndpoints
             now,
             now.AddSeconds(options.CodeLifetimeSeconds)));
 
-#pragma warning disable CA2254 // The template is a constant from the constants project.
         loggers.CreateLogger(typeof(OidcEndpoints)).LogInformation(
             Messages.LogSignedIn, personId, method.ToValue(), request.Client.ClientId);
-#pragma warning restore CA2254
 
         return Respond(http, request, [new(OidcParameterNames.Code, code)]);
     }

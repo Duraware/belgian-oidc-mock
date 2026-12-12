@@ -39,6 +39,18 @@ public sealed class PersonCatalogTests(MockFactory factory) : IClassFixture<Mock
         }
     }
 
+    /// <summary>
+    /// Fixed values on purpose: apps store these subjects, so a change to how they are computed must fail a test,
+    /// not only change the values the other tests compute with the same code.
+    /// </summary>
+    [Theory]
+    [InlineData(SignInMethod.Itsme, "p01", "eda04b6d8b434245e4d750d917d0e5df")]
+    [InlineData(SignInMethod.Eid, "p01", "f30405c9c033b06640463e248e5cf382")]
+    public void Subjects_never_change(SignInMethod method, string personId, string subject)
+    {
+        Assert.Equal(subject, PersonCatalog.SubjectFor(method, personId));
+    }
+
     [Fact]
     public void Subjects_are_unique()
     {
