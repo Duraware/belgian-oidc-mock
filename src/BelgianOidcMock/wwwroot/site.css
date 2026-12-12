@@ -26,3 +26,10 @@ table { width:100%; border-collapse:collapse; background:var(--card); border:1px
 th, td { text-align:left; padding:.4rem .6rem; border-bottom:1px solid var(--line); vertical-align:top; overflow-wrap:anywhere; }
 th { font-size:.8rem; color:var(--muted); font-weight:600; }
 .table-wrap { overflow-x:auto; }
+
+/* Persons table on the home page: short values never wrap; only name and notes do. The name has a cap, because
+   broken test persons have names of 200+ characters that would otherwise take the whole width. */
+table.persons td.short, table.persons th { white-space:nowrap; overflow-wrap:normal; }
+table.persons td.name { min-width:9rem; max-width:16rem; }
+table.persons td.notes { min-width:12rem; overflow-wrap:normal; }
+table.persons .method { display:inline-block; min-width:2.6rem; font-size:.75rem; color:var(--muted); }

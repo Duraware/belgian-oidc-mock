@@ -50,18 +50,20 @@
     <h2>Test persons</h2>
     <p class="muted">Subjects are stable: the same on every start and every deployment.</p>
     <div class="table-wrap">
-        <table>
-            <tr><th>Id</th><th>name</th><th>birthdate</th><th>gender</th><th>sub (itsme)</th><th>sub (eid)</th><th>Notes</th></tr>
+        <table class="persons">
+            <tr><th>Id</th><th>name</th><th>birthdate</th><th>gender</th><th>sub</th><th>Notes</th></tr>
             @foreach (PersonRow person in Persons)
             {
                 <tr>
-                    <td><code>@person.Id</code></td>
-                    <td>@person.Name</td>
-                    <td>@person.Birthdate</td>
-                    <td>@person.GenderText</td>
-                    <td><code>@person.ItsmeSubject</code></td>
-                    <td><code>@person.EidSubject</code></td>
-                    <td>
+                    <td class="short"><code>@person.Id</code></td>
+                    <td class="name">@person.Name</td>
+                    <td class="short">@person.Birthdate</td>
+                    <td class="short">@person.GenderText</td>
+                    <td class="short subs">
+                        <span class="method">@SignInMethodValues.Itsme</span> <code>@person.ItsmeSubject</code><br>
+                        <span class="method">@SignInMethodValues.Eid</span> <code>@person.EidSubject</code>
+                    </td>
+                    <td class="notes">
                         @if (person.Broken)
                         {
                             <strong>Broken: </strong>
