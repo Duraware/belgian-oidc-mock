@@ -12,7 +12,7 @@ using Microsoft.Net.Http.Headers;
 
 public sealed class OidcFlowTests(MockFactory factory) : IClassFixture<MockFactory>
 {
-    private const int PersonCount = 30;
+    private const int PersonCount = 36;
     private const string PersonButton = "class=\"person\"";
 
     private readonly HttpClient mock = factory.CreateMockClient();

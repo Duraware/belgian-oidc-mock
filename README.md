@@ -21,7 +21,7 @@ It behaves like an identity broker that offers **itsme** and the **Belgian eID**
 Real itsme and eID integrations need a contract, onboarding and real people. This mock lets you build and test the sign-in path of your app, including the hard cases, with no contract and no real people:
 
 - **The same person gets a different `sub` for itsme and for the eID**, as with a real broker, so you can test how your app links two sign-in methods to one person.
-- **30 test persons**: 10 women and 10 men with tricky but valid Belgian names and dates, plus 10 with **broken data** to test how your app rejects it.
+- **36 test persons**: 13 women and 13 men with valid Belgian names and dates (most of them tricky, some plain and common), plus 10 with **broken data** to test how your app rejects it.
 - **No sign-in page in automated tests**: `login_hint=p03` signs in at once.
 
 ## Quick start
@@ -117,6 +117,12 @@ Birthdates marked *relative* move with the calendar, so those persons keep their
 | p18 | Gérard Lefèvre | 1948-01-20 | male | Same family name as p02 |
 | p19 | Maximiliaan Alexander Frederik Vanderstraeten-Verhaegen | 1972-08-08 | male | Several given names |
 | p20 | Jan Peeters | 1981-03-12 | male | Near-namesake of p11 |
+| p21 | Els Maes | 1975-06-15 | female | Short common Flemish names |
+| p22 | Tom Claes | 1980-01-01 | male | Placeholder birthdate (1 January) |
+| p23 | Sofie Wouters | 1990-09-20 | female | Short common Flemish names |
+| p24 | Jan Willems | 1992-02-11 | male | Same family name as p16 |
+| p25 | Mia Jacobs | 1983-11-05 | female | Short common names |
+| p26 | Bart Janssens | 1990-06-30 | male | Short common Flemish names |
 
 Broken data:
 
