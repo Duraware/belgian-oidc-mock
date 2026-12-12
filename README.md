@@ -145,17 +145,19 @@ Broken data:
 
 Settings live in the `Mock` section (`appsettings.json`, or environment variables such as `Mock__Issuer`).
 
-| Setting | Default | Meaning |
-|---|---|---|
-| `Issuer` | from the request | Public URL of the mock. Set it behind a proxy |
-| `Clients` | `local-dev`, `local-public` | Allowed clients: `ClientId`, optional `ClientSecret`, `RedirectUris`, optional `PostLogoutRedirectUris` |
-| `ClientsJson` | — | Extra clients as one JSON array, handy in containers |
-| `SigningKeyPem` | new key per start | RSA private key (PEM). Set it so tokens survive restarts |
-| `AllowClaimOverrides` | `true` | Allow the `mock_*` parameters |
-| `TokenLifetimeMinutes` | `60` | Lifetime of ID and access tokens |
-| `CodeLifetimeSeconds` | `120` | Lifetime of an authorization code |
-| `PersonsFile` | built-in list | Your own persons file |
-| `EnvironmentLabel` | — (no banner) | Text shown as a banner on every page, for example `TST test identities` (`Mock__EnvironmentLabel`). Written as plain text, never as markup |
+| Setting | Default | Example | Meaning |
+|---|---|---|---|
+| `Issuer` | from the request | `https://mock.example.com` | Public URL of the mock. Set it behind a proxy, and keep it fixed once apps use it |
+| `Clients` | `local-dev`, `local-public` | see [Clients](#clients) | Allowed clients: `ClientId`, optional `ClientSecret`, `RedirectUris`, optional `PostLogoutRedirectUris` |
+| `ClientsJson` | — | `[{"clientId":"my-app","clientSecret":"change-me","redirectUris":["https://my-app.example/signin-oidc"]}]` | Extra clients as one JSON array, handy in containers |
+| `SigningKeyPem` | new key per start | `-----BEGIN PRIVATE KEY-----` … | RSA private key (PEM). Set it so tokens survive restarts |
+| `AllowClaimOverrides` | `true` | `false` | Allow the `mock_*` parameters |
+| `TokenLifetimeMinutes` | `60` | `15` | Lifetime of ID and access tokens |
+| `CodeLifetimeSeconds` | `120` | `300` | Lifetime of an authorization code |
+| `PersonsFile` | built-in list | `/data/persons.json` | Your own persons file |
+| `EnvironmentLabel` | — (no banner) | `TST test identities` | Text shown as a banner on every page. Written as plain text, never as markup |
+
+As environment variables, use `Mock__` and the setting name, for example `Mock__EnvironmentLabel="TST test identities"`.
 
 Supported: authorization code flow, PKCE (`S256`, `plain`), `query` and `form_post` response modes, `client_secret_basic`, `client_secret_post`, public clients, RS256-signed ID tokens and JWT access tokens, `/userinfo`, RP-initiated logout (`end_session_endpoint`). Not supported: implicit and hybrid flows, refresh tokens, `private_key_jwt`, encrypted tokens.
 
@@ -205,6 +207,30 @@ app.MapGet("/signout", () => Results.SignOut(
     new AuthenticationProperties { RedirectUri = "/" },
     ["Cookies", "oidc"]));
 ```
+
+## Hosting on Azure Container Apps (free tier)
+
+The monthly free grant of Container Apps (Consumption plan) covers a mock that is used now and then, as long as it may scale to zero. What matters:
+
+- **Set `Mock__Issuer` to the public URL and never change it.** An app identifies a user by the pair *(issuer, `sub`)*: when the issuer changes, every user link the app stored breaks. The generated hostname, `https://<app>.<random-name>.<region>.azurecontainerapps.io`, belongs to the Container Apps *environment*. Deleting the app and creating it again under the same name in the same environment keeps the hostname; deleting the environment gives a new one. A custom domain avoids that, if you have one.
+- **Set `Mock__SigningKeyPem` from a secret** (`secretref:` in Container Apps). Without it, the mock makes a new key at every start, and with scale to zero it starts often: tokens issued before no longer validate. Generate the key once (`openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out signing-key.pem`) and keep it out of Git.
+- **Keep max replicas at 1.** Authorization codes live in memory, so a second replica would not know a code issued by the first.
+- **Keep min replicas at 0.** A replica that never stops counts against the free grant around the clock, and a small one (0.25 vCPU, 0.5 GiB) can use it all up in about a week and a half. Instead, wake the mock before automated tests, because the first request after idle can take about 20 seconds:
+
+  ```bash
+  curl --silent --fail --retry 10 --retry-all-errors --max-time 60 https://<your-mock>/healthz
+  ```
+
+- **A restart or a new revision drops authorization codes not yet redeemed.** A sign-in in progress at that moment fails with `invalid_grant`; start it again.
+- **Pin the image by digest** (see [Releases and image tags](#releases-and-image-tags)), so the mock changes only when you choose.
+- **Set a small budget with an alert** on the resource group, for example 1 in your billing currency. A budget only warns; it does not stop anything.
+- **Put `Mock__ClientsJson` in a secret too**: it holds client secrets. For example, a client with a sign-in and a sign-out callback:
+
+  ```json
+  [{"clientId":"my-app","clientSecret":"change-me","redirectUris":["https://my-app.example/signin-oidc"],"postLogoutRedirectUris":["https://my-app.example/signout-callback-oidc"]}]
+  ```
+
+  Property names are case-insensitive. Every client needs a `clientId` and at least one redirect URI, or the mock refuses to start. These clients are added to the built-in `local-dev` and `local-public`.
 
 ## Public instance
 
