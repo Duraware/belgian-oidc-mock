@@ -1,5 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.Encodings.Web;
+using System.Text.Unicode;
 using BelgianOidcMock;
 using BelgianOidcMock.Oidc;
 using BelgianOidcMock.Pages;
@@ -32,14 +34,27 @@ builder.Services.AddSingleton<ClientRegistry>();
 builder.Services.AddSingleton<AuthorizationCodeStore>();
 builder.Services.AddSingleton<TokenFactory>();
 
+// Pages are Razor components rendered from the endpoints (static server rendering, no Blazor interactivity).
+builder.Services.AddRazorComponents();
+builder.Services.AddHttpContextAccessor();
+
+// Razor encodes all output; let letters such as é and ı through as they are instead of as &#xE9;.
+builder.Services.AddSingleton(HtmlEncoder.Create(UnicodeRanges.All));
+
 var app = builder.Build();
 
 // Fail at start, not at the first sign-in, when the persons file or the signing key is wrong.
 _ = app.Services.GetRequiredService<PersonCatalog>();
 _ = app.Services.GetRequiredService<SigningKeys>();
 
+app.UseStaticFiles();
+
 app.MapGet("/", (HttpContext http, IOptions<MockOptions> options, PersonCatalog persons) =>
-    HtmlPages.Html(http, HomePage.Render(http, options.Value, persons)));
+    PageResults.Page<HomePage>(http, new Dictionary<string, object?>
+    {
+        [nameof(HomePage.Issuer)] = OidcEndpoints.IssuerOf(http.Request, options.Value),
+        [nameof(HomePage.Catalog)] = persons,
+    }));
 
 app.MapGet("/persons", (PersonCatalog persons) => Results.Json(new JsonArray([.. persons.All.Select(person => (JsonNode?)new JsonObject
 {
