@@ -246,7 +246,7 @@ feature/… or bugfix/…  ──PR──►  dev  ──PR──►  main  ─�
 | Event | Tags published to `ghcr.io/duraware/belgian-oidc-mock` |
 |---|---|
 | Merge into `main` | `latest`, `sha-<short sha>`; the public instance is then updated to `sha-<short sha>` |
-| Tag `vMAJOR.MINOR.PATCH` (for example `v1.4.0`) | `1.4.0`, `1.4`, `latest`, `sha-<short sha>` |
+| Tag `vMAJOR.MINOR.PATCH` (for example `v1.4.0`) | `1.4.0`, `1.4`, `sha-<short sha>`, and `latest` when the tagged commit is on `main` |
 | Pull request | Built for both architectures, not published |
 
 To release, after the changes are merged into `main` and its build has passed:
@@ -257,7 +257,7 @@ git tag -a v1.4.0 -m "v1.4.0"
 git push origin v1.4.0
 ```
 
-Then, optionally, create a GitHub release from the tag. Only tags of the form `vMAJOR.MINOR.PATCH` publish; others (`v1.4`, `v1.4.0-rc.1`) do not. Tag only commits on `main`: the tag build also moves `latest`.
+Then, optionally, create a GitHub release from the tag. Only tags of the form `vMAJOR.MINOR.PATCH` publish; others (`v1.4`, `v1.4.0-rc.1`) do not. Tag commits on `main`. A tag on a commit that is not on `main` publishes only its version tags, never `latest` (the job log says so). A tag on an older commit of `main` does move `latest` back to it, so tag the latest release.
 
 For a reproducible environment, pin a version, or better, its digest, which never changes even if a tag is moved:
 
