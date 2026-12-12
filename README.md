@@ -32,6 +32,8 @@ With Docker:
 docker run --rm -p 8080:8080 ghcr.io/duraware/belgian-oidc-mock:latest
 ```
 
+For anything you want to reproduce, use a version tag instead of `latest`: see [Releases and image tags](#releases-and-image-tags).
+
 Or from source (.NET 11 SDK):
 
 ```bash
@@ -208,8 +210,36 @@ feature/… or bugfix/…  ──PR──►  dev  ──PR──►  main  ─�
 ```
 
 - Start a `feature/…` or `bugfix/…` branch from `dev` and open a pull request into `dev`.
-- `main` takes pull requests from `dev` only. A merge into `main` publishes `latest`; a `v*` tag also publishes that version.
+- `main` takes pull requests from `dev` only. A merge into `main` publishes `latest` and `sha-<short sha>`.
 - `dev` and `main` accept changes through pull requests only, and only after the tests pass.
+
+### Releases and image tags
+
+| Event | Tags published to `ghcr.io/duraware/belgian-oidc-mock` |
+|---|---|
+| Merge into `main` | `latest`, `sha-<short sha>` |
+| Tag `vMAJOR.MINOR.PATCH` (for example `v1.4.0`) | `1.4.0`, `1.4`, `latest`, `sha-<short sha>` |
+| Pull request | Built for both architectures, not published |
+
+To release, after the changes are merged into `main` and its build has passed:
+
+```bash
+git switch main && git pull
+git tag -a v1.4.0 -m "v1.4.0"
+git push origin v1.4.0
+```
+
+Then, optionally, create a GitHub release from the tag. Only tags of the form `vMAJOR.MINOR.PATCH` publish; others (`v1.4`, `v1.4.0-rc.1`) do not. Tag only commits on `main`: the tag build also moves `latest`.
+
+For a reproducible environment, pin a version, or better, its digest, which never changes even if a tag is moved:
+
+```bash
+docker buildx imagetools inspect ghcr.io/duraware/belgian-oidc-mock:1.4.0
+# Digest: sha256:…  → use the image as:
+#   ghcr.io/duraware/belgian-oidc-mock:1.4.0@sha256:…
+```
+
+The `1.4.0@sha256:…` form keeps the version readable while the digest decides what is pulled.
 
 ## License
 
