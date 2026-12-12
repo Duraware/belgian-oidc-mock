@@ -152,24 +152,9 @@ In a redirect URI, `*` matches letters, digits and hyphens, for example a port (
 
 Supported: authorization code flow, PKCE (`S256`, `plain`), `query` and `form_post` response modes, `client_secret_basic`, `client_secret_post`, public clients, RS256-signed ID tokens and JWT access tokens, `/userinfo`. Not supported: implicit and hybrid flows, refresh tokens, `private_key_jwt`, encrypted tokens.
 
-## Host it on Azure Container Apps
+## Public instance
 
-The free monthly grant of Container Apps covers light use, because the app scales to zero when idle (expect a cold start of a few seconds). It runs as **one replica**, since authorization codes are kept in memory.
-
-```bash
-openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out signing-key.pem
-
-az group create --name rg-belgian-oidc-mock --location westeurope
-
-az deployment group create \
-  --resource-group rg-belgian-oidc-mock \
-  --template-file infra/main.bicep \
-  --parameters image=ghcr.io/duraware/belgian-oidc-mock:latest \
-               signingKeyPem="$(cat signing-key.pem)" \
-               clientsJson='[{"clientId":"my-app","clientSecret":"change-me","redirectUris":["https://my-app.example/signin-oidc"]}]'
-```
-
-The deployment prints the mock's URL; that is the `Authority` for your app. Keep `signing-key.pem` out of Git.
+The mock runs at https://belgian-oidc-mock.agreeabledesert-b2e75833.belgiumcentral.azurecontainerapps.io on the Azure Container Apps free tier. It sleeps when idle, so the first request can take up to 20 seconds.
 
 ## Development
 
