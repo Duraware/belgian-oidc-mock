@@ -23,6 +23,8 @@ public static class OidcParameterNames
     public const string ErrorDescription = "error_description";
     public const string AccessToken = "access_token";
     public const string IdToken = "id_token";
+    public const string IdTokenHint = "id_token_hint";
+    public const string PostLogoutRedirectUri = "post_logout_redirect_uri";
     public const string TokenType = "token_type";
     public const string ExpiresIn = "expires_in";
 }

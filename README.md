@@ -58,7 +58,7 @@ builder.Services
     });
 ```
 
-The built-in client `local-dev` accepts any `https://localhost:<port>/signin-oidc`. The public client `local-public` (no secret, PKCE required) accepts `http(s)://localhost:<port>/callback`.
+The built-in client `local-dev` accepts any `http(s)://localhost:<port>/signin-oidc`, and after sign-out `http(s)://localhost:<port>/signout-callback-oidc` (the ASP.NET Core default). The public client `local-public` (no secret, PKCE required) accepts `http(s)://localhost:<port>/callback`, and after sign-out `http(s)://localhost:<port>/`.
 
 Over plain HTTP (Docker without TLS), also set `o.RequireHttpsMetadata = false`, in development only.
 
@@ -140,7 +140,7 @@ Settings live in the `Mock` section (`appsettings.json`, or environment variable
 | Setting | Default | Meaning |
 |---|---|---|
 | `Issuer` | from the request | Public URL of the mock. Set it behind a proxy |
-| `Clients` | `local-dev`, `local-public` | Allowed clients: `ClientId`, optional `ClientSecret`, `RedirectUris` |
+| `Clients` | `local-dev`, `local-public` | Allowed clients: `ClientId`, optional `ClientSecret`, `RedirectUris`, optional `PostLogoutRedirectUris` |
 | `ClientsJson` | — | Extra clients as one JSON array, handy in containers |
 | `SigningKeyPem` | new key per start | RSA private key (PEM). Set it so tokens survive restarts |
 | `AllowClaimOverrides` | `true` | Allow the `mock_*` parameters |
@@ -148,11 +148,11 @@ Settings live in the `Mock` section (`appsettings.json`, or environment variable
 | `CodeLifetimeSeconds` | `120` | Lifetime of an authorization code |
 | `PersonsFile` | built-in list | Your own persons file |
 
-Supported: authorization code flow, PKCE (`S256`, `plain`), `query` and `form_post` response modes, `client_secret_basic`, `client_secret_post`, public clients, RS256-signed ID tokens and JWT access tokens, `/userinfo`. Not supported: implicit and hybrid flows, refresh tokens, `private_key_jwt`, encrypted tokens.
+Supported: authorization code flow, PKCE (`S256`, `plain`), `query` and `form_post` response modes, `client_secret_basic`, `client_secret_post`, public clients, RS256-signed ID tokens and JWT access tokens, `/userinfo`, RP-initiated logout (`end_session_endpoint`). Not supported: implicit and hybrid flows, refresh tokens, `private_key_jwt`, encrypted tokens.
 
 ### Clients
 
-Each client has a `ClientId`, an optional `ClientSecret` (leave it out for a public client, which must then use PKCE) and its `RedirectUris`. In `appsettings.json` they go under `Mock:Clients`. In a container, set them as one JSON array in `Mock__ClientsJson`; these are added to the clients from `appsettings.json` (the built-in `local-dev` and `local-public` stay). Property names are case-insensitive:
+Each client has a `ClientId`, an optional `ClientSecret` (leave it out for a public client, which must then use PKCE), its `RedirectUris` and, optionally, its `PostLogoutRedirectUris` (see [Sign-out](#sign-out)). In `appsettings.json` they go under `Mock:Clients`. In a container, set them as one JSON array in `Mock__ClientsJson`; these are added to the clients from `appsettings.json` (the built-in `local-dev` and `local-public` stay). Property names are case-insensitive:
 
 ```json
 [
@@ -161,6 +161,9 @@ Each client has a `ClientId`, an optional `ClientSecret` (leave it out for a pub
     "clientSecret": "change-me",
     "redirectUris": [
       "https://my-app.example/signin-oidc"
+    ],
+    "postLogoutRedirectUris": [
+      "https://my-app.example/signout-callback-oidc"
     ]
   },
   {
@@ -170,11 +173,29 @@ Each client has a `ClientId`, an optional `ClientSecret` (leave it out for a pub
 ]
 ```
 
-A redirect URI must match one of the listed ones exactly. A `*` matches one run of letters, digits and hyphens only, so it fits a port (`http://localhost:*/callback`) or one host label, but never a dot, a slash or a path. List the exact URIs of deployed apps, for example `https://my-app.example/signin-oidc`, rather than relying on wildcards.
+A redirect URI or post-logout redirect URI must match one of the listed ones exactly. A `*` matches one run of letters, digits and hyphens only, so it fits a port (`http://localhost:*/callback`) or one host label, but never a dot, a slash or a path. List the exact URIs of deployed apps, for example `https://my-app.example/signin-oidc`, rather than relying on wildcards.
 
 ### Sign-out
 
-There is no `end_session_endpoint`: the mock keeps no session, so every sign-in starts fresh at the sign-in page. Signing out of an app is the app's own business, for example clearing its cookie with `SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme)`. Do not call `SignOutAsync` for the OpenID Connect scheme: without an end-session endpoint in the discovery document, that throws.
+The discovery document names an `end_session_endpoint` (`/end-session`, GET or POST) for [RP-initiated logout](https://openid.net/specs/openid-connect-rpinitiated-1_0.html). It reads `id_token_hint`, `client_id`, `post_logout_redirect_uri` and `state`.
+
+**What logout means here:** the mock keeps no session (every sign-in starts at the sign-in page), so there is nothing to end. The endpoint confirms the sign-out and, when it may, sends the browser back to the app, which clears its own cookie. That is the same round trip a real broker makes, so your app's sign-out code runs as it will in production.
+
+The browser is sent to `post_logout_redirect_uri` (with `state`, when given) only when that URI is listed in the client's `PostLogoutRedirectUris`. The client is taken from `id_token_hint` (an ID token signed by this mock with its issuer; an expired one is accepted) or, without a hint, from `client_id`. In every other case the mock shows a "Signed out" page and does not redirect:
+
+- the URI is not registered for the client, or the client has no `PostLogoutRedirectUris`;
+- the hint is not a valid ID token from this mock (then a `client_id` does not help either);
+- there is neither a hint nor a `client_id`.
+
+When `client_id` and the hint name different clients, the mock refuses with an error page.
+
+In ASP.NET Core, set `o.SaveTokens = true` so the handler sends `id_token_hint`, register `https://<your-app>/signout-callback-oidc`, and sign out of both schemes:
+
+```csharp
+app.MapGet("/signout", () => Results.SignOut(
+    new AuthenticationProperties { RedirectUri = "/" },
+    ["Cookies", "oidc"]));
+```
 
 ## Public instance
 
