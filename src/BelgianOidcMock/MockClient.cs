@@ -13,4 +13,10 @@ internal sealed class MockClient
     /// for example a port (<c>http://localhost:*/signin-oidc</c>) or a sub-domain label.
     /// </summary>
     public List<string> RedirectUris { get; set; } = [];
+
+    /// <summary>
+    /// Where the end-session endpoint may send the browser after sign-out, with the same matching as
+    /// <see cref="RedirectUris"/>. Empty: never redirect, only show the signed-out page.
+    /// </summary>
+    public List<string> PostLogoutRedirectUris { get; set; } = [];
 }

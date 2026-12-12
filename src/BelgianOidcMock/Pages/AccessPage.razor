@@ -1,0 +1,13 @@
+<PageShell Title="@Messages.AccessTitle">
+    <h1>@Messages.AccessTitle</h1>
+    <p class="muted">@Messages.AccessIntro</p>
+    <form method="post" action="@ActionUrl" class="row">
+        <input type="hidden" name="@AccessGateValues.ReturnUrlField" value="@ReturnUrl">
+        <label>Password <input type="password" name="@AccessGateValues.PasswordField" autocomplete="current-password" required autofocus></label>
+        <button class="primary">Continue</button>
+    </form>
+    @if (Error is not null)
+    {
+        <p class="error">@Error</p>
+    }
+</PageShell>

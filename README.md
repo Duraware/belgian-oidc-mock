@@ -32,6 +32,8 @@ With Docker:
 docker run --rm -p 8080:8080 ghcr.io/duraware/belgian-oidc-mock:latest
 ```
 
+For anything you want to reproduce, use a version tag instead of `latest`: see [Releases and image tags](#releases-and-image-tags).
+
 Or from source (.NET 11 SDK):
 
 ```bash
@@ -58,7 +60,7 @@ builder.Services
     });
 ```
 
-The built-in client `local-dev` accepts any `https://localhost:<port>/signin-oidc`. The public client `local-public` (no secret, PKCE required) accepts `http(s)://localhost:<port>/callback`.
+The built-in client `local-dev` accepts any `http(s)://localhost:<port>/signin-oidc`, and after sign-out `http(s)://localhost:<port>/signout-callback-oidc` (the ASP.NET Core default). The public client `local-public` (no secret, PKCE required) accepts `http(s)://localhost:<port>/callback`, and after sign-out `http(s)://localhost:<port>/`.
 
 Over plain HTTP (Docker without TLS), also set `o.RequireHttpsMetadata = false`, in development only.
 
@@ -140,21 +142,84 @@ Settings live in the `Mock` section (`appsettings.json`, or environment variable
 | Setting | Default | Meaning |
 |---|---|---|
 | `Issuer` | from the request | Public URL of the mock. Set it behind a proxy |
-| `Clients` | `local-dev`, `local-public` | Allowed clients: `ClientId`, optional `ClientSecret`, `RedirectUris` |
+| `Clients` | `local-dev`, `local-public` | Allowed clients: `ClientId`, optional `ClientSecret`, `RedirectUris`, optional `PostLogoutRedirectUris` |
 | `ClientsJson` | — | Extra clients as one JSON array, handy in containers |
 | `SigningKeyPem` | new key per start | RSA private key (PEM). Set it so tokens survive restarts |
 | `AllowClaimOverrides` | `true` | Allow the `mock_*` parameters |
 | `TokenLifetimeMinutes` | `60` | Lifetime of ID and access tokens |
 | `CodeLifetimeSeconds` | `120` | Lifetime of an authorization code |
 | `PersonsFile` | built-in list | Your own persons file |
+| `EnvironmentLabel` | — (no banner) | Text shown as a banner on every page, for example `TST test identities` (`Mock__EnvironmentLabel`). Written as plain text, never as markup |
+| `AccessPassword` | — (no gate) | Password visitors enter once before the sign-in pages. See [Access gate](#access-gate) |
 
-In a redirect URI, `*` matches letters, digits and hyphens, for example a port (`http://localhost:*/callback`).
+Supported: authorization code flow, PKCE (`S256`, `plain`), `query` and `form_post` response modes, `client_secret_basic`, `client_secret_post`, public clients, RS256-signed ID tokens and JWT access tokens, `/userinfo`, RP-initiated logout (`end_session_endpoint`). Not supported: implicit and hybrid flows, refresh tokens, `private_key_jwt`, encrypted tokens.
 
-Supported: authorization code flow, PKCE (`S256`, `plain`), `query` and `form_post` response modes, `client_secret_basic`, `client_secret_post`, public clients, RS256-signed ID tokens and JWT access tokens, `/userinfo`. Not supported: implicit and hybrid flows, refresh tokens, `private_key_jwt`, encrypted tokens.
+### Clients
+
+Each client has a `ClientId`, an optional `ClientSecret` (leave it out for a public client, which must then use PKCE), its `RedirectUris` and, optionally, its `PostLogoutRedirectUris` (see [Sign-out](#sign-out)). In `appsettings.json` they go under `Mock:Clients`. In a container, set them as one JSON array in `Mock__ClientsJson`; these are added to the clients from `appsettings.json` (the built-in `local-dev` and `local-public` stay). Property names are case-insensitive:
+
+```json
+[
+  {
+    "clientId": "my-app",
+    "clientSecret": "change-me",
+    "redirectUris": [
+      "https://my-app.example/signin-oidc"
+    ],
+    "postLogoutRedirectUris": [
+      "https://my-app.example/signout-callback-oidc"
+    ]
+  },
+  {
+    "clientId": "my-spa",
+    "redirectUris": [ "https://spa.example/callback" ]
+  }
+]
+```
+
+A redirect URI or post-logout redirect URI must match one of the listed ones exactly. A `*` matches one run of letters, digits and hyphens only, so it fits a port (`http://localhost:*/callback`) or one host label, but never a dot, a slash or a path. List the exact URIs of deployed apps, for example `https://my-app.example/signin-oidc`, rather than relying on wildcards.
+
+### Access gate
+
+By design anyone who can reach the mock can sign in as anyone. For a hosted test instance that only your team should use, set a password:
+
+```bash
+docker run --rm -p 8080:8080 -e Mock__AccessPassword='choose-a-long-random-one' ghcr.io/duraware/belgian-oidc-mock:latest
+```
+
+- A visitor enters it once on a small form before the home page, `/persons`, the sign-in page or a `login_hint` sign-in is served. The original `/authorize` request then continues where it was. A form-posted one continues as a GET with the same parameters.
+- The browser then gets an HttpOnly, `SameSite=Lax` cookie (`Secure` over HTTPS) valid for 12 hours. It holds an expiry and an HMAC keyed with a hash of the password, never the password, and stops working when the password changes. It survives restarts of the mock.
+- The password is read from the form body only, never from a URL. Attempts are limited to 10 a minute per client address; behind a proxy that is the proxy's address, so the limit is shared.
+- Discovery, `/jwks`, `/token`, `/userinfo`, `/end-session`, `/healthz` and the stylesheet stay open: your app's back end and health probes call them, and `/token` already needs the client's credentials.
+- When `Issuer` is set to a host other than localhost and there is no password, the mock logs a warning at start. It still starts: a public demo instance has no gate on purpose.
+
+The gate keeps strangers out of a test instance. It does **not** make the mock fit for production: anyone with the password can still sign in as anyone.
+
+### Sign-out
+
+The discovery document names an `end_session_endpoint` (`/end-session`, GET or POST) for [RP-initiated logout](https://openid.net/specs/openid-connect-rpinitiated-1_0.html). It reads `id_token_hint`, `client_id`, `post_logout_redirect_uri` and `state`.
+
+**What logout means here:** the mock keeps no session (every sign-in starts at the sign-in page), so there is nothing to end. The endpoint confirms the sign-out and, when it may, sends the browser back to the app, which clears its own cookie. That is the same round trip a real broker makes, so your app's sign-out code runs as it will in production.
+
+The browser is sent to `post_logout_redirect_uri` (with `state`, when given) only when that URI is listed in the client's `PostLogoutRedirectUris`. The client is taken from `id_token_hint` (an ID token signed by this mock with its issuer; an expired one is accepted) or, without a hint, from `client_id`. In every other case the mock shows a "Signed out" page and does not redirect:
+
+- the URI is not registered for the client, or the client has no `PostLogoutRedirectUris`;
+- the hint is not a valid ID token from this mock (then a `client_id` does not help either);
+- there is neither a hint nor a `client_id`.
+
+When `client_id` and the hint name different clients, the mock refuses with an error page.
+
+In ASP.NET Core, set `o.SaveTokens = true` so the handler sends `id_token_hint`, register `https://<your-app>/signout-callback-oidc`, and sign out of both schemes:
+
+```csharp
+app.MapGet("/signout", () => Results.SignOut(
+    new AuthenticationProperties { RedirectUri = "/" },
+    ["Cookies", "oidc"]));
+```
 
 ## Public instance
 
-The mock runs at https://belgian-oidc-mock.agreeabledesert-b2e75833.belgiumcentral.azurecontainerapps.io on the Azure Container Apps free tier. It sleeps when idle, so the first request can take up to 20 seconds.
+The mock runs at https://belgian-oidc-mock.agreeabledesert-b2e75833.belgiumcentral.azurecontainerapps.io on the Azure Container Apps free tier. Every merge into `main` deploys it. It sleeps when idle, so the first request can take up to 20 seconds.
 
 ## Development
 
@@ -184,8 +249,36 @@ feature/… or bugfix/…  ──PR──►  dev  ──PR──►  main  ─�
 ```
 
 - Start a `feature/…` or `bugfix/…` branch from `dev` and open a pull request into `dev`.
-- `main` takes pull requests from `dev` only. A merge into `main` publishes `latest`; a `v*` tag also publishes that version.
+- `main` takes pull requests from `dev` only. A merge into `main` publishes `latest` and `sha-<short sha>`.
 - `dev` and `main` accept changes through pull requests only, and only after the tests pass.
+
+### Releases and image tags
+
+| Event | Tags published to `ghcr.io/duraware/belgian-oidc-mock` |
+|---|---|
+| Merge into `main` | `latest`, `sha-<short sha>`; the public instance is then updated to `sha-<short sha>` |
+| Tag `vMAJOR.MINOR.PATCH` (for example `v1.4.0`) | `1.4.0`, `1.4`, `latest`, `sha-<short sha>` |
+| Pull request | Built for both architectures, not published |
+
+To release, after the changes are merged into `main` and its build has passed:
+
+```bash
+git switch main && git pull
+git tag -a v1.4.0 -m "v1.4.0"
+git push origin v1.4.0
+```
+
+Then, optionally, create a GitHub release from the tag. Only tags of the form `vMAJOR.MINOR.PATCH` publish; others (`v1.4`, `v1.4.0-rc.1`) do not. Tag only commits on `main`: the tag build also moves `latest`.
+
+For a reproducible environment, pin a version, or better, its digest, which never changes even if a tag is moved:
+
+```bash
+docker buildx imagetools inspect ghcr.io/duraware/belgian-oidc-mock:1.4.0
+# Digest: sha256:…  → use the image as:
+#   ghcr.io/duraware/belgian-oidc-mock:1.4.0@sha256:…
+```
+
+The `1.4.0@sha256:…` form keeps the version readable while the digest decides what is pulled.
 
 ## License
 

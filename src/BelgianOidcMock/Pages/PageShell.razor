@@ -9,6 +9,10 @@
 </head>
 <body>
     <div class="banner">Mock identity provider · fake test data only · not itsme, not the Belgian eID, not affiliated with either</div>
+    @if (EnvironmentLabel is not null)
+    {
+        <div class="banner environment">@EnvironmentLabel</div>
+    }
     <main>
         @ChildContent
     </main>
