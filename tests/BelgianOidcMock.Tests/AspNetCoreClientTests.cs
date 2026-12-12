@@ -23,6 +23,9 @@ public sealed class AspNetCoreClientTests(MockFactory factory) : IClassFixture<M
 {
     private const string PersonId = "p17";
     private const string MePath = "/me";
+    private const string SignOutPath = "/signout";
+    private const string SignedOutPath = "/signed-out";
+    private const string SignedOutText = "signed out of the app";
 
     private static readonly Uri AppBase = new(TestValues.AppBase);
 
@@ -47,6 +50,23 @@ public sealed class AspNetCoreClientTests(MockFactory factory) : IClassFixture<M
         Assert.Equal(method.ToValue(), claims[ClaimNames.AuthenticationContext]!.GetValue<string>());
     }
 
+    [Fact]
+    public async Task The_stock_OpenIdConnect_handler_signs_out_through_the_end_session_endpoint()
+    {
+        await using WebApplication app = await StartClientAppAsync(PersonId, SignInMethod.Itsme);
+        Browser browser = new(app.GetTestClient(), factory.CreateMockClient());
+        HttpResponseMessage me = await browser.GetAsync(new Uri(AppBase, MePath));
+        Assert.Equal(HttpStatusCode.OK, me.StatusCode);
+
+        // The handler sends id_token_hint, post_logout_redirect_uri and state; the mock sends the browser back to
+        // the handler's signed-out callback, which checks the state and then goes to the app's own page.
+        HttpResponseMessage signedOut = await browser.GetAsync(new Uri(AppBase, SignOutPath));
+
+        Assert.Equal(HttpStatusCode.OK, signedOut.StatusCode);
+        Assert.Equal(SignedOutText, await signedOut.Content.ReadAsStringAsync());
+        Assert.Equal(SignedOutPath, signedOut.RequestMessage!.RequestUri!.AbsolutePath);
+    }
+
     private async Task<WebApplication> StartClientAppAsync(string loginHint, SignInMethod method)
     {
         WebApplicationBuilder builder = WebApplication.CreateBuilder();
@@ -65,6 +85,7 @@ public sealed class AspNetCoreClientTests(MockFactory factory) : IClassFixture<M
                 options.ClientSecret = TestValues.ClientSecret;
                 options.ResponseType = ProtocolValues.ResponseTypeCode;
                 options.UsePkce = true;
+                options.SaveTokens = true;
                 options.Scope.Add(ScopeNames.Profile);
                 options.MapInboundClaims = false;
                 options.GetClaimsFromUserInfoEndpoint = true;
@@ -89,6 +110,10 @@ public sealed class AspNetCoreClientTests(MockFactory factory) : IClassFixture<M
         app.MapGet(MePath, (ClaimsPrincipal user) => Results.Json(user.Claims
             .GroupBy(claim => claim.Type)
             .ToDictionary(group => group.Key, group => group.First().Value))).RequireAuthorization();
+        app.MapGet(SignOutPath, () => Results.SignOut(
+            new AuthenticationProperties { RedirectUri = SignedOutPath },
+            [CookieAuthenticationDefaults.AuthenticationScheme, OpenIdConnectDefaults.AuthenticationScheme]));
+        app.MapGet(SignedOutPath, () => Results.Text(SignedOutText));
 
         await app.StartAsync();
         return app;

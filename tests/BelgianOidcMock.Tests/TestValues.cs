@@ -7,6 +7,7 @@ internal static class TestValues
     public const string ClientId = "test-client";
     public const string ClientSecret = "test-secret";
     public const string RedirectUri = "https://app.test/signin-oidc";
+    public const string PostLogoutRedirectUri = "https://app.test/signout-callback-oidc";
     public const string PublicClientId = "test-public";
     public const string PublicRedirectUri = "http://localhost:4200/callback";
     public const string PublicRedirectPattern = "http://localhost:*/callback";

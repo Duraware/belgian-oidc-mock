@@ -13,7 +13,7 @@ using BelgianOidcMock.Persons;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.Options;
 
-/// <summary>The OpenID Connect endpoints: discovery, keys, authorize, token and userinfo.</summary>
+/// <summary>The OpenID Connect endpoints: discovery, keys, authorize, token, userinfo and end session.</summary>
 internal static class OidcEndpoints
 {
     public static IEndpointRouteBuilder MapOidcEndpoints(this IEndpointRouteBuilder app)
@@ -24,6 +24,7 @@ internal static class OidcEndpoints
         app.MapPost(EndpointPaths.AuthorizeComplete, Complete);
         app.MapPost(EndpointPaths.Token, Token);
         app.MapMethods(EndpointPaths.UserInfo, [HttpMethods.Get, HttpMethods.Post], UserInfo);
+        app.MapMethods(EndpointPaths.EndSession, [HttpMethods.Get, HttpMethods.Post], EndSession);
         return app;
     }
 
@@ -42,6 +43,7 @@ internal static class OidcEndpoints
             [DiscoveryNames.TokenEndpoint] = issuer + EndpointPaths.Token,
             [DiscoveryNames.UserInfoEndpoint] = issuer + EndpointPaths.UserInfo,
             [DiscoveryNames.JwksUri] = issuer + EndpointPaths.Jwks,
+            [DiscoveryNames.EndSessionEndpoint] = issuer + EndpointPaths.EndSession,
             [DiscoveryNames.ResponseTypesSupported] = Array(ProtocolValues.ResponseTypeCode),
             [DiscoveryNames.ResponseModesSupported] = Array(ProtocolValues.ResponseModeQuery, ProtocolValues.ResponseModeFormPost),
             [DiscoveryNames.GrantTypesSupported] = Array(ProtocolValues.GrantTypeAuthorizationCode),
@@ -375,6 +377,72 @@ internal static class OidcEndpoints
 
         return Results.Json(result);
     }
+
+    /// <summary>
+    /// RP-initiated logout. The mock keeps no session, so this only confirms the sign-out and, when allowed, sends
+    /// the browser back to the client.
+    /// </summary>
+    private static async Task<IResult> EndSession(
+        HttpContext http, ClientRegistry clients, TokenFactory tokens, IOptions<MockOptions> options, ILoggerFactory loggers)
+    {
+        AuthorizeParameters parameters = await AuthorizeParameters.ReadAsync(http.Request);
+        EndSessionOutcome outcome = await DecideEndSessionAsync(http, parameters, clients, tokens, options.Value);
+        ILogger logger = loggers.CreateLogger(typeof(OidcEndpoints));
+        return outcome switch
+        {
+            PostLogoutRedirect redirect => RedirectAfterLogout(redirect, logger),
+            SignedOutWithoutRedirect signedOut => SignedOut(http, signedOut),
+            LogoutRejected rejected => PageResults.Error(http, rejected.Title, rejected.Message),
+        };
+    }
+
+    /// <summary>
+    /// Redirects only to a post-logout redirect URI registered for the client. The client comes from a valid
+    /// <c>id_token_hint</c> (signed here, any age) or, without a hint, from <c>client_id</c>.
+    /// </summary>
+    private static async Task<EndSessionOutcome> DecideEndSessionAsync(
+        HttpContext http, AuthorizeParameters parameters, ClientRegistry clients, TokenFactory tokens, MockOptions options)
+    {
+        string? hint = NullIfEmpty(parameters[OidcParameterNames.IdTokenHint]);
+        string? clientId = NullIfEmpty(parameters[OidcParameterNames.ClientId]);
+        string? target = NullIfEmpty(parameters[OidcParameterNames.PostLogoutRedirectUri]);
+
+        string? hintClientId = hint is null ? null : await tokens.ReadIdTokenHintAudienceAsync(IssuerOf(http.Request, options), hint);
+        if (hintClientId is not null && clientId is not null && !string.Equals(hintClientId, clientId, StringComparison.Ordinal))
+        {
+            return new LogoutRejected(Messages.LogoutClientMismatchTitle, Messages.LogoutClientMismatch);
+        }
+
+        // A hint that is not valid identifies no one, even next to a client_id.
+        MockClient? client = clients.Find(hint is null ? clientId : hintClientId);
+        if (target is null)
+        {
+            return new SignedOutWithoutRedirect(null);
+        }
+
+        if (client is null || !ClientRegistry.IsPostLogoutRedirectAllowed(client, target))
+        {
+            return new SignedOutWithoutRedirect(target);
+        }
+
+        return new PostLogoutRedirect(client.ClientId, target, NullIfEmpty(parameters[OidcParameterNames.State]));
+    }
+
+    private static IResult RedirectAfterLogout(PostLogoutRedirect redirect, ILogger logger)
+    {
+        logger.LogInformation(Messages.LogSignedOut, redirect.ClientId, redirect.Uri);
+        return Results.Redirect(redirect.State is null
+            ? redirect.Uri
+            : QueryHelpers.AddQueryString(redirect.Uri, OidcParameterNames.State, redirect.State));
+    }
+
+    private static IResult SignedOut(HttpContext http, SignedOutWithoutRedirect signedOut) =>
+        PageResults.Page<SignedOutPage>(http, new Dictionary<string, object?>
+        {
+            [nameof(SignedOutPage.Note)] = signedOut.RefusedUri is null
+                ? null
+                : Format(Messages.SignedOutNoRedirectFormat, signedOut.RefusedUri),
+        });
 
     private static (string? ClientId, string? Secret) ClientCredentials(HttpRequest request, IFormCollection form)
     {

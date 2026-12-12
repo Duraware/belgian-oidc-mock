@@ -8,6 +8,7 @@ public static class DiscoveryNames
     public const string TokenEndpoint = "token_endpoint";
     public const string UserInfoEndpoint = "userinfo_endpoint";
     public const string JwksUri = "jwks_uri";
+    public const string EndSessionEndpoint = "end_session_endpoint";
     public const string ResponseTypesSupported = "response_types_supported";
     public const string ResponseModesSupported = "response_modes_supported";
     public const string GrantTypesSupported = "grant_types_supported";

@@ -88,6 +88,26 @@ internal sealed class TokenFactory(SigningKeys keys, IOptions<MockOptions> optio
         return JsonNode.Parse(Encoding.UTF8.GetString(Base64Url.DecodeFromChars(jwt.EncodedPayload))) as JsonObject;
     }
 
+    /// <summary>
+    /// The audience of an ID token issued here, used as <c>id_token_hint</c>; <c>null</c> when the token was not
+    /// issued here or is malformed. An expired token is accepted: a sign-out often comes after the token expired.
+    /// </summary>
+    public async Task<string?> ReadIdTokenHintAudienceAsync(string issuer, string token)
+    {
+        TokenValidationResult result = await handler.ValidateTokenAsync(token, new TokenValidationParameters
+        {
+            ValidIssuer = issuer,
+            ValidateAudience = false,
+            ValidateLifetime = false,
+            IssuerSigningKey = keys.Key,
+            ValidTypes = [JwtConstants.HeaderType],
+        });
+
+        return result.IsValid && result.SecurityToken is JsonWebToken jwt && jwt.Audiences.Count() == 1
+            ? jwt.Audiences.Single()
+            : null;
+    }
+
     private string Sign(JsonObject payload, string type) =>
         handler.CreateToken(
             payload.ToJsonString(),

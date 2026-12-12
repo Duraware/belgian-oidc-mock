@@ -18,7 +18,7 @@ public sealed class MockFactory : WebApplicationFactory<Program>
             [TestValues.IssuerSetting] = TestValues.Issuer,
             [TestValues.ClientsJsonSetting] = $$"""
                 [
-                  { "clientId": "{{TestValues.ClientId}}", "clientSecret": "{{TestValues.ClientSecret}}", "redirectUris": ["{{TestValues.RedirectUri}}"] },
+                  { "clientId": "{{TestValues.ClientId}}", "clientSecret": "{{TestValues.ClientSecret}}", "redirectUris": ["{{TestValues.RedirectUri}}"], "postLogoutRedirectUris": ["{{TestValues.PostLogoutRedirectUri}}"] },
                   { "clientId": "{{TestValues.PublicClientId}}", "redirectUris": ["{{TestValues.PublicRedirectPattern}}"] }
                 ]
                 """,

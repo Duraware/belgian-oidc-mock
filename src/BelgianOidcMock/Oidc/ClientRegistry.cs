@@ -5,7 +5,7 @@ using System.Text.RegularExpressions;
 using BelgianOidcMock.Constants.Mock;
 using Microsoft.Extensions.Options;
 
-/// <summary>Looks up configured clients and checks their redirect URIs.</summary>
+/// <summary>Looks up configured clients and checks their redirect and post-logout redirect URIs.</summary>
 internal sealed class ClientRegistry(IOptions<MockOptions> options)
 {
     private static readonly TimeSpan MatchTimeout = TimeSpan.FromMilliseconds(100);
@@ -15,7 +15,13 @@ internal sealed class ClientRegistry(IOptions<MockOptions> options)
             ? null
             : options.Value.Clients.FirstOrDefault(client => string.Equals(client.ClientId, clientId, StringComparison.Ordinal));
 
-    public static bool IsRedirectAllowed(MockClient client, string redirectUri)
+    public static bool IsRedirectAllowed(MockClient client, string redirectUri) =>
+        IsAllowed(client.RedirectUris, redirectUri);
+
+    public static bool IsPostLogoutRedirectAllowed(MockClient client, string redirectUri) =>
+        IsAllowed(client.PostLogoutRedirectUris, redirectUri);
+
+    private static bool IsAllowed(List<string> patterns, string redirectUri)
     {
         if (!Uri.TryCreate(redirectUri, UriKind.Absolute, out Uri? uri)
             || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps)
@@ -25,7 +31,7 @@ internal sealed class ClientRegistry(IOptions<MockOptions> options)
             return false;
         }
 
-        return client.RedirectUris.Any(pattern => Matches(pattern, redirectUri));
+        return patterns.Any(pattern => Matches(pattern, redirectUri));
     }
 
     private static bool Matches(string pattern, string value)

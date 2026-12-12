@@ -10,6 +10,7 @@ public static class EndpointPaths
     public const string AuthorizeComplete = "/authorize/complete";
     public const string Token = "/token";
     public const string UserInfo = "/userinfo";
+    public const string EndSession = "/end-session";
     public const string Persons = "/persons";
     public const string Health = "/healthz";
     public const string Stylesheet = "/site.css";
