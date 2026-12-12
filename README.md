@@ -147,6 +147,7 @@ Settings live in the `Mock` section (`appsettings.json`, or environment variable
 | `TokenLifetimeMinutes` | `60` | Lifetime of ID and access tokens |
 | `CodeLifetimeSeconds` | `120` | Lifetime of an authorization code |
 | `PersonsFile` | built-in list | Your own persons file |
+| `AccessPassword` | — (no gate) | Password visitors enter once before the sign-in pages. See [Access gate](#access-gate) |
 
 Supported: authorization code flow, PKCE (`S256`, `plain`), `query` and `form_post` response modes, `client_secret_basic`, `client_secret_post`, public clients, RS256-signed ID tokens and JWT access tokens, `/userinfo`, RP-initiated logout (`end_session_endpoint`). Not supported: implicit and hybrid flows, refresh tokens, `private_key_jwt`, encrypted tokens.
 
@@ -174,6 +175,22 @@ Each client has a `ClientId`, an optional `ClientSecret` (leave it out for a pub
 ```
 
 A redirect URI or post-logout redirect URI must match one of the listed ones exactly. A `*` matches one run of letters, digits and hyphens only, so it fits a port (`http://localhost:*/callback`) or one host label, but never a dot, a slash or a path. List the exact URIs of deployed apps, for example `https://my-app.example/signin-oidc`, rather than relying on wildcards.
+
+### Access gate
+
+By design anyone who can reach the mock can sign in as anyone. For a hosted test instance that only your team should use, set a password:
+
+```bash
+docker run --rm -p 8080:8080 -e Mock__AccessPassword='choose-a-long-random-one' ghcr.io/duraware/belgian-oidc-mock:latest
+```
+
+- A visitor enters it once on a small form before the home page, `/persons`, the sign-in page or a `login_hint` sign-in is served. The original `/authorize` request then continues where it was. A form-posted one continues as a GET with the same parameters.
+- The browser then gets an HttpOnly, `SameSite=Lax` cookie (`Secure` over HTTPS) valid for 12 hours. It holds an expiry and an HMAC keyed with a hash of the password, never the password, and stops working when the password changes. It survives restarts of the mock.
+- The password is read from the form body only, never from a URL. Attempts are limited to 10 a minute per client address; behind a proxy that is the proxy's address, so the limit is shared.
+- Discovery, `/jwks`, `/token`, `/userinfo`, `/end-session`, `/healthz` and the stylesheet stay open: your app's back end and health probes call them, and `/token` already needs the client's credentials.
+- When `Issuer` is set to a host other than localhost and there is no password, the mock logs a warning at start. It still starts: a public demo instance has no gate on purpose.
+
+The gate keeps strangers out of a test instance. It does **not** make the mock fit for production: anyone with the password can still sign in as anyone.
 
 ### Sign-out
 

@@ -3,6 +3,7 @@ namespace BelgianOidcMock.Startup;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Unicode;
+using BelgianOidcMock.Access;
 using BelgianOidcMock.Constants.Mock;
 using BelgianOidcMock.Constants.Web;
 using BelgianOidcMock.Oidc;
@@ -27,6 +28,7 @@ internal static class MockServices
         builder.Services.AddSingleton<ClientRegistry>();
         builder.Services.AddSingleton<AuthorizationCodeStore>();
         builder.Services.AddSingleton<TokenFactory>();
+        builder.Services.AddAccessGate();
 
         // Pages are Razor components rendered from the endpoints (static server rendering, no Blazor interactivity).
         builder.Services.AddRazorComponents();
