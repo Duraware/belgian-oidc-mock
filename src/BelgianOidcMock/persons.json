@@ -56,7 +56,7 @@
       "claims": { "name": "Bart Janssens", "given_name": "Bart", "family_name": "Janssens", "birthdate": "1990-06-30", "gender": "male" } },
 
     { "id": "b01", "broken": true, "description": "birthdate is missing.",
-      "claims": { "name": "Tom Claes", "given_name": "Tom", "family_name": "Claes", "gender": "male" } },
+      "claims": { "name": "Stijn Verhoeven", "given_name": "Stijn", "family_name": "Verhoeven", "gender": "male" } },
     { "id": "b02", "broken": true, "description": "birthdate as DD/MM/YYYY instead of YYYY-MM-DD.",
       "claims": { "name": "Eva Jacobs", "given_name": "Eva", "family_name": "Jacobs", "birthdate": "17/04/1985", "gender": "female" } },
     { "id": "b03", "broken": true, "description": "birthdate in the future.",
