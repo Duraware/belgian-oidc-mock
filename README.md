@@ -179,6 +179,16 @@ dotnet test
 
 The tests include a sign-in through ASP.NET Core's own OpenID Connect handler, for both methods.
 
+### Branches
+
+```
+feature/… or bugfix/…  ──PR──►  dev  ──PR──►  main  ──►  Docker image on ghcr.io
+```
+
+- Start a `feature/…` or `bugfix/…` branch from `dev` and open a pull request into `dev`.
+- `main` takes pull requests from `dev` only. A merge into `main` publishes `latest`; a `v*` tag also publishes that version.
+- `dev` and `main` accept changes through pull requests only, and only after the tests pass.
+
 ## License
 
 [MIT](LICENSE)
