@@ -1,15 +1,34 @@
 name: CI
 
+# Branches: feature/* and bugfix/* -> dev -> main.
+# Every pull request is tested; a merge into main (or a v* tag) publishes the Docker image.
+
 on:
   push:
-    branches: [main]
+    branches: [main, dev]
     tags: ['v*']
   pull_request:
+    branches: [main, dev]
 
 permissions:
   contents: read
 
 jobs:
+  # main only takes pull requests from this repository's dev branch (not from a fork's branch named dev).
+  branch-flow:
+    if: github.event_name == 'pull_request' && github.base_ref == 'main'
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          HEAD_REF: ${{ github.head_ref }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          REPO: ${{ github.repository }}
+        run: |
+          if [ "$HEAD_REF" != "dev" ] || [ "$HEAD_REPO" != "$REPO" ]; then
+            echo "::error::Pull requests into main must come from $REPO:dev, not from '$HEAD_REPO:$HEAD_REF'."
+            exit 1
+          fi
+
   test:
     runs-on: ubuntu-latest
     steps:
@@ -21,12 +40,21 @@ jobs:
       - run: dotnet build --no-restore -c Release
       - run: dotnet test --no-build -c Release
 
+  # Pull requests: build the image to check it, without publishing.
+  # main and v* tags: build and publish to ghcr.io. dev: no image.
   image:
     needs: test
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
+    # One image run per ref at a time, in order: otherwise an older commit that finishes last takes `latest`.
+    concurrency:
+      group: image-${{ github.ref }}
+      cancel-in-progress: false
     permissions:
       contents: read
       packages: write
+    env:
+      PUBLISH: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) }}
     steps:
       - uses: actions/checkout@v7
       - uses: docker/setup-buildx-action@v3
@@ -39,7 +67,7 @@ jobs:
             type=raw,value=latest,enable={{is_default_branch}}
             type=semver,pattern={{version}}
             type=sha
-      - if: github.event_name != 'pull_request'
+      - if: env.PUBLISH == 'true'
         uses: docker/login-action@v4
         with:
           registry: ghcr.io
@@ -49,7 +77,7 @@ jobs:
         with:
           context: .
           platforms: linux/amd64,linux/arm64
-          push: ${{ github.event_name != 'pull_request' }}
+          push: ${{ env.PUBLISH == 'true' }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha

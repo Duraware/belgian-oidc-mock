@@ -1,0 +1,11 @@
+<PageShell Title="Signing in">
+    <p>Returning to the application…</p>
+    <form method="post" action="@Action">
+        @foreach (KeyValuePair<string, string?> field in Values)
+        {
+            <input type="hidden" name="@field.Key" value="@field.Value">
+        }
+        <button type="submit">Continue</button>
+    </form>
+    @SubmitScript
+</PageShell>

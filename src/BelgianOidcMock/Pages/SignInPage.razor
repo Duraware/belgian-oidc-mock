@@ -1,0 +1,46 @@
+<PageShell Title="Sign in">
+    <h1>Sign in</h1>
+    <p class="muted">Client <code>@ClientId</code> receives the identity you pick, at <code>@Target</code>.</p>
+
+    <form method="post" action="@CompleteUrl">
+        @foreach (KeyValuePair<string, string> field in HiddenFields)
+        {
+            <input type="hidden" name="@field.Key" value="@field.Value">
+        }
+
+        <fieldset class="methods">
+            <legend>Sign-in method</legend>
+            @foreach (SignInMethod option in SignInMethods.All)
+            {
+                <label><input type="radio" name="@MockParameterNames.Method" value="@option.ToValue()" checked="@(option == Method)"> @option.ToLabel()</label>
+            }
+            <p class="muted">The same person gets a different <code>sub</code> per method.</p>
+        </fieldset>
+
+        <PersonGrid Title="Women" People="@Women" />
+        <PersonGrid Title="Men" People="@Men" />
+        <PersonGrid Title="Other valid persons" People="@Others" />
+        <PersonGrid Title="Broken data, to test how your app rejects it" People="@Broken" />
+
+        <fieldset>
+            <legend>Custom person</legend>
+            <div class="row">
+                <label>Given name <input name="@MockParameterNames.CustomGivenName" autocomplete="off"></label>
+                <label>Family name <input name="@MockParameterNames.CustomFamilyName" autocomplete="off"></label>
+                <label>Birthdate <input name="@MockParameterNames.CustomBirthdate" placeholder="YYYY-MM-DD" autocomplete="off"></label>
+                <label>
+                    Gender
+                    <select name="@MockParameterNames.CustomGender">
+                        <option value="">(none)</option>
+                        <option>@Genders.Female</option>
+                        <option>@Genders.Male</option>
+                    </select>
+                </label>
+                <button class="primary" name="@MockParameterNames.Person" value="@PersonIds.Custom">Sign in</button>
+            </div>
+            <p class="muted">Values are sent as typed, without checks, so a malformed birthdate stays malformed.</p>
+        </fieldset>
+
+        <p><button class="secondary" name="@MockParameterNames.Person" value="@PersonIds.Cancel">Cancel the sign-in (returns access_denied)</button></p>
+    </form>
+</PageShell>

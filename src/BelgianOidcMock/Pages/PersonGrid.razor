@@ -1,0 +1,18 @@
+@if (People.Count > 0)
+{
+    <h2>@Title</h2>
+    <div class="grid">
+        @foreach (PersonRow person in People)
+        {
+            <button class="person" name="@MockParameterNames.Person" value="@person.Id">
+                <span class="id">@person.Id</span>
+                <strong>@person.Name</strong>
+                <span>@person.Birthdate · @person.GenderText</span>
+                @if (person.Description.Length > 0)
+                {
+                    <span class="note">@person.Description</span>
+                }
+            </button>
+        }
+    </div>
+}

@@ -1,10 +1,8 @@
 namespace BelgianOidcMock;
 
 /// <summary>Settings of the mock, bound from the <c>Mock</c> configuration section.</summary>
-public sealed class MockOptions
+internal sealed class MockOptions
 {
-    public const string Section = "Mock";
-
     /// <summary>
     /// The issuer URL. Leave empty to derive it from the request (scheme, host and path base).
     /// Set it when the mock runs behind a proxy, so tokens always carry the public URL.
@@ -37,19 +35,4 @@ public sealed class MockOptions
 
     /// <summary>Path to a persons file that replaces the built-in test persons.</summary>
     public string? PersonsFile { get; set; }
-}
-
-/// <summary>A relying party allowed to use the mock.</summary>
-public sealed class MockClient
-{
-    public string ClientId { get; set; } = "";
-
-    /// <summary>The client secret. Leave empty for a public client, which must then use PKCE.</summary>
-    public string? ClientSecret { get; set; }
-
-    /// <summary>
-    /// Allowed redirect URIs, matched exactly. A <c>*</c> matches one run of letters, digits and hyphens,
-    /// for example a port (<c>http://localhost:*/signin-oidc</c>) or a sub-domain label.
-    /// </summary>
-    public List<string> RedirectUris { get; set; } = [];
 }
