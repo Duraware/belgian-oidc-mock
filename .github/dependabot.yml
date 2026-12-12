@@ -1,14 +1,40 @@
 version: 2
 updates:
+  # NuGet packages: one grouped pull request a week.
+  # The app stays on .NET 10 (LTS, pinned in global.json). Moving to a new .NET major version is a deliberate
+  # upgrade, so Dependabot does not propose major updates of Microsoft's .NET packages.
   - package-ecosystem: nuget
     directory: /
     schedule:
       interval: weekly
+    ignore:
+      - dependency-name: "Microsoft.AspNetCore.*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "Microsoft.Extensions.*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "Microsoft.Bcl.*"
+        update-types: ["version-update:semver-major"]
+    groups:
+      nuget:
+        patterns: ["*"]
+
+  # GitHub Actions: one grouped pull request a week.
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: weekly
+    groups:
+      github-actions:
+        patterns: ["*"]
+
+  # Docker base images: monthly .NET patches only; the .NET major version is upgraded by hand.
   - package-ecosystem: docker
     directory: /
     schedule:
       interval: weekly
+    ignore:
+      - dependency-name: "dotnet/*"
+        update-types: ["version-update:semver-major"]
+    groups:
+      docker:
+        patterns: ["*"]
