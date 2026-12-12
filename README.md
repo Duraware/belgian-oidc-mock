@@ -219,7 +219,7 @@ app.MapGet("/signout", () => Results.SignOut(
 
 ## Public instance
 
-The mock runs at https://belgian-oidc-mock.agreeabledesert-b2e75833.belgiumcentral.azurecontainerapps.io on the Azure Container Apps free tier. It sleeps when idle, so the first request can take up to 20 seconds.
+The mock runs at https://belgian-oidc-mock.agreeabledesert-b2e75833.belgiumcentral.azurecontainerapps.io on the Azure Container Apps free tier. Every merge into `main` deploys it. It sleeps when idle, so the first request can take up to 20 seconds.
 
 ## Development
 
@@ -256,7 +256,7 @@ feature/… or bugfix/…  ──PR──►  dev  ──PR──►  main  ─�
 
 | Event | Tags published to `ghcr.io/duraware/belgian-oidc-mock` |
 |---|---|
-| Merge into `main` | `latest`, `sha-<short sha>` |
+| Merge into `main` | `latest`, `sha-<short sha>`; the public instance is then updated to `sha-<short sha>` |
 | Tag `vMAJOR.MINOR.PATCH` (for example `v1.4.0`) | `1.4.0`, `1.4`, `latest`, `sha-<short sha>` |
 | Pull request | Built for both architectures, not published |
 
