@@ -105,7 +105,7 @@ internal sealed class PersonCatalog
                 throw new InvalidDataException(Messages.PersonInvalid);
             }
 
-            if (id.Equals(PersonIds.Custom, StringComparison.OrdinalIgnoreCase) || id.Equals(PersonIds.Cancel, StringComparison.OrdinalIgnoreCase))
+            if (PersonChoice.Parse(id) is not KnownPerson)
             {
                 throw new InvalidDataException(string.Format(CultureInfo.InvariantCulture, Messages.PersonIdReservedFormat, id));
             }

@@ -32,7 +32,7 @@ With Docker:
 docker run --rm -p 8080:8080 ghcr.io/duraware/belgian-oidc-mock:latest
 ```
 
-Or from source (.NET 10 SDK):
+Or from source (.NET 11 SDK):
 
 ```bash
 dotnet run --project src/BelgianOidcMock --launch-profile https
@@ -187,6 +187,7 @@ The build checks these (`.editorconfig`, `Directory.Build.props`) and fails when
 - The file-scoped `namespace` comes first, the `using` directives after it.
 - Explicit types, never `var`.
 - One type per file, and the file is named after it.
+- A value that is one of several shapes is a C# 15 `union` (for example `PersonChoice`, `ClaimsOutcome`), handled with an exhaustive `switch`, so a forgotten case fails the build.
 - Constants, literals and enums live in `src/BelgianOidcMock.Constants`: protocol names, parameter names, paths, error codes, messages. Test-only values are in `tests/…/TestValues.cs`.
 
 Not checked by the build: `public` classes that could be `internal`, and literals in new code. Look for those in review.
