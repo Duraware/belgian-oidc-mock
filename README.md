@@ -1,0 +1,184 @@
+# belgian-oidc-mock
+
+A mock OpenID Connect identity provider with **fake Belgian test persons**, for local development, CI and test environments.
+
+It behaves like an identity broker that offers **itsme** and the **Belgian eID** behind one standard OIDC connection. You pick a sign-in method and a test person, and your app receives:
+
+| Claim | Example |
+|---|---|
+| `sub` | `40ef67b87370fc1a27916a89b496a803`, stable per person and per method |
+| `name` | `Wout Van der Meulen-Claes` |
+| `given_name` | `Wout` |
+| `family_name` | `Van der Meulen-Claes` |
+| `birthdate` | `1987-11-11` |
+| `gender` | `male` |
+| `acr` | `itsme` or `eid` |
+
+> **Not affiliated** with itsme, Belgian Mobile ID, or the Belgian government. Every person here is fake. Anyone can sign in as anyone, so **never trust this issuer in production**.
+
+## Why
+
+Real itsme and eID integrations need a contract, onboarding and real people. This mock lets you build and test the sign-in path of your app, including the hard cases, with no contract and no real people:
+
+- **The same person gets a different `sub` for itsme and for the eID**, as with a real broker, so you can test how your app links two sign-in methods to one person.
+- **30 test persons**: 10 women and 10 men with tricky but valid Belgian names and dates, plus 10 with **broken data** to test how your app rejects it.
+- **No sign-in page in automated tests**: `login_hint=p03` signs in at once.
+
+## Quick start
+
+With Docker:
+
+```bash
+docker run --rm -p 8080:8080 ghcr.io/duraware/belgian-oidc-mock:latest
+```
+
+Or from source (.NET 10 SDK):
+
+```bash
+dotnet run --project src/BelgianOidcMock --launch-profile https
+```
+
+Then open https://localhost:5443 (or http://localhost:8080 with Docker) for the endpoints and the list of test persons.
+
+## Connect an ASP.NET Core app
+
+```csharp
+builder.Services
+    .AddAuthentication(o => { o.DefaultScheme = "Cookies"; o.DefaultChallengeScheme = "oidc"; })
+    .AddCookie("Cookies")
+    .AddOpenIdConnect("oidc", o =>
+    {
+        o.Authority = "https://localhost:5443";
+        o.ClientId = "local-dev";
+        o.ClientSecret = "local-dev-secret";
+        o.ResponseType = "code";
+        o.Scope.Add("profile");
+        o.MapInboundClaims = false;
+        o.ClaimActions.Remove("acr"); // ASP.NET Core drops acr by default; keep it to know itsme from eid
+    });
+```
+
+The built-in client `local-dev` accepts any `https://localhost:<port>/signin-oidc`. The public client `local-public` (no secret, PKCE required) accepts `http(s)://localhost:<port>/callback`.
+
+Over plain HTTP (Docker without TLS), also set `o.RequireHttpsMetadata = false`, in development only.
+
+Any other OIDC client library works the same way: discovery is at `/.well-known/openid-configuration`.
+
+## Skip the sign-in page and control the result
+
+The browser, not your app, makes the authorization request, so you control the mock through **parameters on that request**, not HTTP headers. In ASP.NET Core, set them in `OnRedirectToIdentityProvider`:
+
+```csharp
+o.Events.OnRedirectToIdentityProvider = context =>
+{
+    context.ProtocolMessage.LoginHint = "p03";  // test person
+    context.ProtocolMessage.AcrValues = "eid";  // itsme (default) or eid
+    context.ProtocolMessage.SetParameter("mock_birthdate", "2001-01-31");
+    return Task.CompletedTask;
+};
+```
+
+| Parameter | Effect |
+|---|---|
+| `login_hint=p03` | Signs in test person `p03` without showing the page |
+| `acr_values=eid` | Method `itsme` (default) or `eid`, returned in `acr`; changes `sub` |
+| `mock_sub`, `mock_name`, `mock_given_name`, `mock_family_name`, `mock_birthdate`, `mock_gender` | Overrides that claim. Changing a given or family name also updates `name`, unless you set `mock_name` |
+| `mock_omit=gender,birthdate` | Leaves claims out |
+| `login_hint=custom` with `custom_given_name`, `custom_family_name`, `custom_birthdate`, `custom_gender` | A person made up on the spot |
+| `mock_error=access_denied` | Returns that error to your app instead of signing in |
+
+Overrides can be turned off with `Mock:AllowClaimOverrides=false`.
+
+## Test persons
+
+Birthdates marked *relative* move with the calendar, so those persons keep their age.
+
+| Id | Name | Birthdate | Gender | Why it is there |
+|---|---|---|---|---|
+| p01 | An Peeters | 1985-04-17 | female | Short Flemish name |
+| p02 | Françoise Lefèvre | 1962-11-03 | female | Diacritics |
+| p03 | Marie-Claire Dubois | 1978-06-21 | female | Hyphenated given name |
+| p04 | Sofie Van den Broeck | 1990-09-09 | female | Particles in the family name |
+| p05 | Hélène d'Hondt | 1955-02-28 | female | Apostrophe |
+| p06 | Elif Yılmaz | 1996-12-31 | female | Turkish dotless ı |
+| p07 | Nathalie Peeters-Janssens | 1983-07-14 | female | Double family name |
+| p08 | Lotte De Smet | *relative* | female | Minor: always 17 |
+| p09 | Zoë Maes | 2000-02-29 | female | Leap day |
+| p10 | Ingrid Wouters | 1929-05-05 | female | Over 95 |
+| p11 | Jan Peters | 1980-03-12 | male | Near-namesake of p20 |
+| p12 | Jean-Pierre Lambert | 1958-08-30 | male | Hyphenated French given name |
+| p13 | Pieter De Vos | 1975-01-01 | male | 1 January, a common placeholder date |
+| p14 | Mohamed El Amrani | 1992-10-10 | male | Space in the family name |
+| p15 | Luc Vandenberghe | 1969-04-04 | male | Particle written as one word |
+| p16 | Thomas Willems | *relative* | male | Turns 18 today |
+| p17 | Wout Van der Meulen-Claes | 1987-11-11 | male | Particles and a hyphen |
+| p18 | Gérard Lefèvre | 1948-01-20 | male | Same family name as p02 |
+| p19 | Maximiliaan Alexander Frederik Vanderstraeten-Verhaegen | 1972-08-08 | male | Several given names |
+| p20 | Jan Peeters | 1981-03-12 | male | Near-namesake of p11 |
+
+Broken data:
+
+| Id | What is wrong |
+|---|---|
+| b01 | `birthdate` missing |
+| b02 | `birthdate` as `17/04/1985` |
+| b03 | `birthdate` in the future |
+| b04 | `birthdate` 30 February |
+| b05 | `birthdate` is a JSON number |
+| b06 | `given_name` missing |
+| b07 | `family_name` empty |
+| b08 | `gender` outside the standard (`X`) |
+| b09 | `<script>` in the family name |
+| b10 | Names of over 200 characters |
+
+`GET /persons` returns all of them as JSON, with each person's `sub` per method. To use your own persons, point `Mock:PersonsFile` to a file in the same format as [persons.json](src/BelgianOidcMock/persons.json).
+
+## Configuration
+
+Settings live in the `Mock` section (`appsettings.json`, or environment variables such as `Mock__Issuer`).
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `Issuer` | from the request | Public URL of the mock. Set it behind a proxy |
+| `Clients` | `local-dev`, `local-public` | Allowed clients: `ClientId`, optional `ClientSecret`, `RedirectUris` |
+| `ClientsJson` | — | Extra clients as one JSON array, handy in containers |
+| `SigningKeyPem` | new key per start | RSA private key (PEM). Set it so tokens survive restarts |
+| `AllowClaimOverrides` | `true` | Allow the `mock_*` parameters |
+| `TokenLifetimeMinutes` | `60` | Lifetime of ID and access tokens |
+| `CodeLifetimeSeconds` | `120` | Lifetime of an authorization code |
+| `PersonsFile` | built-in list | Your own persons file |
+
+In a redirect URI, `*` matches letters, digits and hyphens, for example a port (`http://localhost:*/callback`).
+
+Supported: authorization code flow, PKCE (`S256`, `plain`), `query` and `form_post` response modes, `client_secret_basic`, `client_secret_post`, public clients, RS256-signed ID tokens and JWT access tokens, `/userinfo`. Not supported: implicit and hybrid flows, refresh tokens, `private_key_jwt`, encrypted tokens.
+
+## Host it on Azure Container Apps
+
+The free monthly grant of Container Apps covers light use, because the app scales to zero when idle (expect a cold start of a few seconds). It runs as **one replica**, since authorization codes are kept in memory.
+
+```bash
+openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out signing-key.pem
+
+az group create --name rg-belgian-oidc-mock --location westeurope
+
+az deployment group create \
+  --resource-group rg-belgian-oidc-mock \
+  --template-file infra/main.bicep \
+  --parameters image=ghcr.io/duraware/belgian-oidc-mock:latest \
+               signingKeyPem="$(cat signing-key.pem)" \
+               clientsJson='[{"clientId":"my-app","clientSecret":"change-me","redirectUris":["https://my-app.example/signin-oidc"]}]'
+```
+
+The deployment prints the mock's URL; that is the `Authority` for your app. Keep `signing-key.pem` out of Git.
+
+## Development
+
+```bash
+dotnet test
+```
+
+The tests include a sign-in through ASP.NET Core's own OpenID Connect handler, for both methods.
+
+## License
+
+[MIT](LICENSE)
