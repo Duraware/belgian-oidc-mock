@@ -1,13 +1,17 @@
+namespace BelgianOidcMock.Pages;
+
 using System.Buffers.Text;
+using System.Globalization;
 using System.Security.Cryptography;
+using BelgianOidcMock.Constants.Web;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Http.HttpResults;
 
-namespace BelgianOidcMock.Pages;
-
 /// <summary>Renders a page component as the response, with the security headers every page gets.</summary>
-public static class PageResults
+internal static class PageResults
 {
+    private const int NonceBytes = 16;
+
     public static IResult Page<TComponent>(
         HttpContext http,
         IReadOnlyDictionary<string, object?> parameters,
@@ -15,19 +19,19 @@ public static class PageResults
         string? scriptNonce = null)
         where TComponent : IComponent
     {
-        var policy = "default-src 'none'; style-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'";
+        string policy = HttpValues.ContentSecurityPolicy;
         if (scriptNonce is not null)
         {
-            policy += $"; script-src 'nonce-{scriptNonce}'";
+            policy += string.Format(CultureInfo.InvariantCulture, HttpValues.ScriptNoncePolicyFormat, scriptNonce);
         }
 
         http.Response.Headers.ContentSecurityPolicy = policy;
-        http.Response.Headers.XContentTypeOptions = "nosniff";
-        http.Response.Headers.CacheControl = "no-store";
+        http.Response.Headers.XContentTypeOptions = HttpValues.NoSniff;
+        http.Response.Headers.CacheControl = HttpValues.NoStore;
         return new RazorComponentResult<TComponent>(parameters)
         {
             StatusCode = status,
-            ContentType = "text/html; charset=utf-8",
+            ContentType = HttpValues.HtmlContentType,
         };
     }
 
@@ -40,7 +44,7 @@ public static class PageResults
     /// <summary>The <c>form_post</c> response: a page that posts the values to the client's redirect URI.</summary>
     public static IResult FormPost(HttpContext http, string action, IEnumerable<KeyValuePair<string, string?>> values)
     {
-        var nonce = Base64Url.EncodeToString(RandomNumberGenerator.GetBytes(16));
+        string nonce = Base64Url.EncodeToString(RandomNumberGenerator.GetBytes(NonceBytes));
         return Page<FormPostPage>(
             http,
             new Dictionary<string, object?>

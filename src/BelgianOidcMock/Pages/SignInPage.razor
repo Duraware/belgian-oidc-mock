@@ -1,66 +1,46 @@
-@* The page where a tester picks a sign-in method and a test person. *@
-@inject IHttpContextAccessor HttpContextAccessor
-
 <PageShell Title="Sign in">
     <h1>Sign in</h1>
-    <p class="muted">Client <code>@Request.Client.ClientId</code> receives the identity you pick, at <code>@Target</code>.</p>
+    <p class="muted">Client <code>@ClientId</code> receives the identity you pick, at <code>@Target</code>.</p>
 
-    <form method="post" action="@($"{HttpContextAccessor.HttpContext?.Request.PathBase}/authorize/complete")">
-        @foreach (var (name, value) in Parameters.RequestValues)
+    <form method="post" action="@CompleteUrl">
+        @foreach (KeyValuePair<string, string> field in HiddenFields)
         {
-            <input type="hidden" name="@name" value="@value">
+            <input type="hidden" name="@field.Key" value="@field.Value">
         }
 
         <fieldset class="methods">
             <legend>Sign-in method</legend>
-            @foreach (var option in SignInMethods.All)
+            @foreach (SignInMethod option in SignInMethods.All)
             {
-                <label><input type="radio" name="mock_method" value="@option" checked="@(option == Method)"> @SignInMethods.Label(option)</label>
+                <label><input type="radio" name="@MockParameterNames.Method" value="@option.ToValue()" checked="@(option == Method)"> @option.ToLabel()</label>
             }
             <p class="muted">The same person gets a different <code>sub</code> per method.</p>
         </fieldset>
 
-        <PersonGrid Title="Women" Catalog="Catalog" People="@Catalog.All.Where(p => !p.Broken && p.Gender == "female")" />
-        <PersonGrid Title="Men" Catalog="Catalog" People="@Catalog.All.Where(p => !p.Broken && p.Gender == "male")" />
-        <PersonGrid Title="Other valid persons" Catalog="Catalog" People="@Catalog.All.Where(p => !p.Broken && p.Gender is not ("female" or "male"))" />
-        <PersonGrid Title="Broken data, to test how your app rejects it" Catalog="Catalog" People="@Catalog.All.Where(p => p.Broken)" />
+        <PersonGrid Title="Women" People="@Women" />
+        <PersonGrid Title="Men" People="@Men" />
+        <PersonGrid Title="Other valid persons" People="@Others" />
+        <PersonGrid Title="Broken data, to test how your app rejects it" People="@Broken" />
 
         <fieldset>
             <legend>Custom person</legend>
             <div class="row">
-                <label>Given name <input name="custom_given_name" autocomplete="off"></label>
-                <label>Family name <input name="custom_family_name" autocomplete="off"></label>
-                <label>Birthdate <input name="custom_birthdate" placeholder="YYYY-MM-DD" autocomplete="off"></label>
+                <label>Given name <input name="@MockParameterNames.CustomGivenName" autocomplete="off"></label>
+                <label>Family name <input name="@MockParameterNames.CustomFamilyName" autocomplete="off"></label>
+                <label>Birthdate <input name="@MockParameterNames.CustomBirthdate" placeholder="YYYY-MM-DD" autocomplete="off"></label>
                 <label>
                     Gender
-                    <select name="custom_gender">
+                    <select name="@MockParameterNames.CustomGender">
                         <option value="">(none)</option>
-                        <option>female</option>
-                        <option>male</option>
+                        <option>@Genders.Female</option>
+                        <option>@Genders.Male</option>
                     </select>
                 </label>
-                <button class="primary" name="mock_person" value="custom">Sign in</button>
+                <button class="primary" name="@MockParameterNames.Person" value="@PersonIds.Custom">Sign in</button>
             </div>
             <p class="muted">Values are sent as typed, without checks, so a malformed birthdate stays malformed.</p>
         </fieldset>
 
-        <p><button class="secondary" name="mock_person" value="cancel">Cancel the sign-in (returns access_denied)</button></p>
+        <p><button class="secondary" name="@MockParameterNames.Person" value="@PersonIds.Cancel">Cancel the sign-in (returns access_denied)</button></p>
     </form>
 </PageShell>
-
-@code {
-    [Parameter, EditorRequired]
-    public ValidatedRequest Request { get; set; } = default!;
-
-    [Parameter, EditorRequired]
-    public AuthorizeParameters Parameters { get; set; } = default!;
-
-    [Parameter, EditorRequired]
-    public PersonCatalog Catalog { get; set; } = default!;
-
-    /// <summary>The method selected at first: from acr_values, or itsme.</summary>
-    [Parameter]
-    public string Method { get; set; } = SignInMethods.Itsme;
-
-    private string Target => new Uri(Request.RedirectUri).GetLeftPart(UriPartial.Authority);
-}

@@ -1,26 +1,11 @@
-@* The form_post response: a form that posts the result to the client's redirect URI by itself. *@
-
 <PageShell Title="Signing in">
     <p>Returning to the application…</p>
     <form method="post" action="@Action">
-        @foreach (var (name, value) in Values)
+        @foreach (KeyValuePair<string, string?> field in Values)
         {
-            <input type="hidden" name="@name" value="@value">
+            <input type="hidden" name="@field.Key" value="@field.Value">
         }
         <button type="submit">Continue</button>
     </form>
-    @* Components cannot contain a script element, so it is written as markup. Nonce is base64url, safe as is. *@
-    @((MarkupString)$"<script nonce=\"{Nonce}\">document.forms[0].submit();</script>")
+    @SubmitScript
 </PageShell>
-
-@code {
-    [Parameter, EditorRequired]
-    public string Action { get; set; } = "";
-
-    [Parameter, EditorRequired]
-    public IReadOnlyList<KeyValuePair<string, string?>> Values { get; set; } = [];
-
-    /// <summary>The Content-Security-Policy nonce that allows the submit script.</summary>
-    [Parameter, EditorRequired]
-    public string Nonce { get; set; } = "";
-}

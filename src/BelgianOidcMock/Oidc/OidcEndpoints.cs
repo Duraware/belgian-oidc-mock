@@ -1,58 +1,70 @@
+namespace BelgianOidcMock.Oidc;
+
 using System.Buffers.Text;
+using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json.Nodes;
+using BelgianOidcMock.Constants.Mock;
+using BelgianOidcMock.Constants.Oidc;
+using BelgianOidcMock.Constants.Web;
 using BelgianOidcMock.Pages;
 using BelgianOidcMock.Persons;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.Options;
 
-namespace BelgianOidcMock.Oidc;
-
 /// <summary>The OpenID Connect endpoints: discovery, keys, authorize, token and userinfo.</summary>
-public static class OidcEndpoints
+internal static class OidcEndpoints
 {
     public static IEndpointRouteBuilder MapOidcEndpoints(this IEndpointRouteBuilder app)
     {
-        app.MapGet("/.well-known/openid-configuration", Discovery);
-        app.MapGet("/jwks", (SigningKeys keys) => Results.Json(new JsonObject { ["keys"] = new JsonArray(keys.PublicJwk.DeepClone()) }));
-        app.MapMethods("/authorize", [HttpMethods.Get, HttpMethods.Post], Authorize);
-        app.MapPost("/authorize/complete", Complete);
-        app.MapPost("/token", Token);
-        app.MapMethods("/userinfo", [HttpMethods.Get, HttpMethods.Post], UserInfo);
+        app.MapGet(EndpointPaths.Discovery, Discovery);
+        app.MapGet(EndpointPaths.Jwks, Jwks);
+        app.MapMethods(EndpointPaths.Authorize, [HttpMethods.Get, HttpMethods.Post], Authorize);
+        app.MapPost(EndpointPaths.AuthorizeComplete, Complete);
+        app.MapPost(EndpointPaths.Token, Token);
+        app.MapMethods(EndpointPaths.UserInfo, [HttpMethods.Get, HttpMethods.Post], UserInfo);
         return app;
     }
 
     public static string IssuerOf(HttpRequest request, MockOptions options) =>
         (string.IsNullOrWhiteSpace(options.Issuer)
-            ? $"{request.Scheme}://{request.Host}{request.PathBase}"
-            : options.Issuer).TrimEnd('/');
+            ? request.Scheme + Uri.SchemeDelimiter + request.Host + request.PathBase
+            : options.Issuer).TrimEnd(TextValues.PathSeparator);
 
     private static IResult Discovery(HttpContext http, IOptions<MockOptions> options)
     {
-        var issuer = IssuerOf(http.Request, options.Value);
+        string issuer = IssuerOf(http.Request, options.Value);
         return Results.Json(new JsonObject
         {
-            ["issuer"] = issuer,
-            ["authorization_endpoint"] = $"{issuer}/authorize",
-            ["token_endpoint"] = $"{issuer}/token",
-            ["userinfo_endpoint"] = $"{issuer}/userinfo",
-            ["jwks_uri"] = $"{issuer}/jwks",
-            ["response_types_supported"] = Array("code"),
-            ["response_modes_supported"] = Array("query", "form_post"),
-            ["grant_types_supported"] = Array("authorization_code"),
-            ["subject_types_supported"] = Array("public"),
-            ["id_token_signing_alg_values_supported"] = Array("RS256"),
-            ["scopes_supported"] = Array("openid", "profile"),
-            ["claims_supported"] = Array(["sub", "iss", "aud", "exp", "iat", "auth_time", "nonce", "acr", .. ProfileClaims.All]),
-            ["acr_values_supported"] = Array([.. SignInMethods.All]),
-            ["token_endpoint_auth_methods_supported"] = Array("client_secret_basic", "client_secret_post", "none"),
-            ["code_challenge_methods_supported"] = Array("S256", "plain"),
-            ["authorization_response_iss_parameter_supported"] = true,
-            ["claims_parameter_supported"] = false,
-            ["request_parameter_supported"] = false,
+            [DiscoveryNames.Issuer] = issuer,
+            [DiscoveryNames.AuthorizationEndpoint] = issuer + EndpointPaths.Authorize,
+            [DiscoveryNames.TokenEndpoint] = issuer + EndpointPaths.Token,
+            [DiscoveryNames.UserInfoEndpoint] = issuer + EndpointPaths.UserInfo,
+            [DiscoveryNames.JwksUri] = issuer + EndpointPaths.Jwks,
+            [DiscoveryNames.ResponseTypesSupported] = Array(ProtocolValues.ResponseTypeCode),
+            [DiscoveryNames.ResponseModesSupported] = Array(ProtocolValues.ResponseModeQuery, ProtocolValues.ResponseModeFormPost),
+            [DiscoveryNames.GrantTypesSupported] = Array(ProtocolValues.GrantTypeAuthorizationCode),
+            [DiscoveryNames.SubjectTypesSupported] = Array(ProtocolValues.SubjectTypePublic),
+            [DiscoveryNames.IdTokenSigningAlgorithmsSupported] = Array(ProtocolValues.SigningAlgorithm),
+            [DiscoveryNames.ScopesSupported] = Array(ScopeNames.OpenId, ScopeNames.Profile),
+            [DiscoveryNames.ClaimsSupported] = Array(
+            [
+                ClaimNames.Subject, ClaimNames.Issuer, ClaimNames.Audience, ClaimNames.Expires, ClaimNames.IssuedAt,
+                ClaimNames.AuthTime, ClaimNames.Nonce, ClaimNames.AuthenticationContext, .. ClaimNames.Profile,
+            ]),
+            [DiscoveryNames.AcrValuesSupported] = Array([.. SignInMethods.All.Select(method => method.ToValue())]),
+            [DiscoveryNames.TokenEndpointAuthMethodsSupported] = Array(
+                ProtocolValues.ClientAuthSecretBasic, ProtocolValues.ClientAuthSecretPost, ProtocolValues.ClientAuthNone),
+            [DiscoveryNames.CodeChallengeMethodsSupported] = Array(ProtocolValues.PkceS256, ProtocolValues.PkcePlain),
+            [DiscoveryNames.IssParameterSupported] = true,
+            [DiscoveryNames.ClaimsParameterSupported] = false,
+            [DiscoveryNames.RequestParameterSupported] = false,
         });
     }
+
+    private static IResult Jwks(SigningKeys keys) =>
+        Results.Json(new JsonObject { [DiscoveryNames.Keys] = new JsonArray(keys.PublicJwk.DeepClone()) });
 
     private static async Task<IResult> Authorize(
         HttpContext http,
@@ -63,31 +75,32 @@ public static class OidcEndpoints
         TimeProvider time,
         ILoggerFactory loggers)
     {
-        var parameters = await AuthorizeParameters.ReadAsync(http.Request);
-        var (request, error) = Validate(http, parameters, clients);
+        AuthorizeParameters parameters = await AuthorizeParameters.ReadAsync(http.Request);
+        (ValidatedRequest? request, IResult? error) = Validate(http, parameters, clients);
         if (request is null)
         {
             return error!;
         }
 
-        if (parameters["mock_error"] is { Length: > 0 } mockError)
+        if (parameters[MockParameterNames.Error] is { Length: > 0 } mockError)
         {
-            return Respond(http, request, ErrorValues(mockError, parameters["mock_error_description"] ?? "Error asked for with mock_error."));
+            return Respond(http, request, ErrorValues(mockError, parameters[MockParameterNames.ErrorDescription] ?? Messages.MockErrorDefault));
         }
 
-        var method = SignInMethods.FromAcrValues(parameters["acr_values"]);
-        if (parameters["login_hint"] is not { Length: > 0 } personId)
+        SignInMethod method = SignInMethods.FromAcrValues(parameters[OidcParameterNames.AcrValues]) ?? SignInMethod.Itsme;
+        if (parameters[OidcParameterNames.LoginHint] is not { Length: > 0 } personId)
         {
             return PageResults.Page<SignInPage>(http, new Dictionary<string, object?>
             {
-                [nameof(SignInPage.Request)] = request,
-                [nameof(SignInPage.Parameters)] = parameters,
-                [nameof(SignInPage.Catalog)] = persons,
-                [nameof(SignInPage.Method)] = method ?? SignInMethods.Itsme,
+                [nameof(SignInPage.ClientId)] = request.Client.ClientId,
+                [nameof(SignInPage.RedirectUri)] = request.RedirectUri,
+                [nameof(SignInPage.HiddenFields)] = parameters.RequestValues,
+                [nameof(SignInPage.Persons)] = PageModels.PersonRows(persons),
+                [nameof(SignInPage.Method)] = method,
             });
         }
 
-        return Issue(http, request, parameters, personId, method ?? SignInMethods.Itsme, persons, codes, options.Value, time, loggers);
+        return Issue(http, request, parameters, personId, method, persons, codes, options.Value, time, loggers);
     }
 
     private static async Task<IResult> Complete(
@@ -99,19 +112,19 @@ public static class OidcEndpoints
         TimeProvider time,
         ILoggerFactory loggers)
     {
-        var parameters = await AuthorizeParameters.ReadAsync(http.Request);
-        var (request, error) = Validate(http, parameters, clients);
+        AuthorizeParameters parameters = await AuthorizeParameters.ReadAsync(http.Request);
+        (ValidatedRequest? request, IResult? error) = Validate(http, parameters, clients);
         if (request is null)
         {
             return error!;
         }
 
-        if (parameters["mock_person"] is not { Length: > 0 } personId)
+        if (parameters[MockParameterNames.Person] is not { Length: > 0 } personId)
         {
-            return PageResults.Error(http, "No person chosen", "Choose a test person on the sign-in page.");
+            return PageResults.Error(http, Messages.NoPersonTitle, Messages.NoPerson);
         }
 
-        var method = SignInMethods.IsKnown(parameters["mock_method"]) ? parameters["mock_method"]! : SignInMethods.Itsme;
+        SignInMethods.TryParse(parameters[MockParameterNames.Method], out SignInMethod method);
         return Issue(http, request, parameters, personId, method, persons, codes, options.Value, time, loggers);
     }
 
@@ -120,42 +133,44 @@ public static class OidcEndpoints
         ValidatedRequest request,
         AuthorizeParameters parameters,
         string personId,
-        string method,
+        SignInMethod method,
         PersonCatalog persons,
         AuthorizationCodeStore codes,
         MockOptions options,
         TimeProvider time,
         ILoggerFactory loggers)
     {
-        if (personId.Equals(PersonCatalog.CancelId, StringComparison.OrdinalIgnoreCase))
+        if (personId.Equals(PersonIds.Cancel, StringComparison.OrdinalIgnoreCase))
         {
-            return Respond(http, request, ErrorValues("access_denied", "The user cancelled the sign-in."));
+            return Respond(http, request, ErrorValues(OAuthErrors.AccessDenied, Messages.UserCancelled));
         }
 
-        var (claims, problem) = ClaimsBuilder.Build(personId, method, parameters, persons, options.AllowClaimOverrides);
-        if (claims is null)
+        ClaimsResult result = ClaimsBuilder.Build(personId, method, parameters, persons, options.AllowClaimOverrides);
+        if (result.Claims is null)
         {
-            return Respond(http, request, ErrorValues("invalid_request", problem!));
+            return Respond(http, request, ErrorValues(OAuthErrors.InvalidRequest, result.Problem!));
         }
 
-        var now = time.GetUtcNow();
-        var code = codes.Add(new AuthorizationGrant(
+        DateTimeOffset now = time.GetUtcNow();
+        string code = codes.Add(new AuthorizationGrant(
             request.Client.ClientId,
             request.RedirectUri,
             request.Scope,
             request.Nonce,
             request.CodeChallenge,
-            request.CodeChallenge is null ? null : request.CodeChallengeMethod ?? "plain",
+            request.CodeChallenge is null ? null : request.CodeChallengeMethod ?? ProtocolValues.PkcePlain,
             method,
             personId,
-            claims,
+            result.Claims,
             now,
             now.AddSeconds(options.CodeLifetimeSeconds)));
 
+#pragma warning disable CA2254 // The template is a constant from the constants project.
         loggers.CreateLogger(typeof(OidcEndpoints)).LogInformation(
-            "Signed in test person {PersonId} with {Method} for client {ClientId}", personId, method, request.Client.ClientId);
+            Messages.LogSignedIn, personId, method.ToValue(), request.Client.ClientId);
+#pragma warning restore CA2254
 
-        return Respond(http, request, [new("code", code)]);
+        return Respond(http, request, [new(OidcParameterNames.Code, code)]);
     }
 
     /// <summary>
@@ -164,50 +179,53 @@ public static class OidcEndpoints
     /// </summary>
     private static (ValidatedRequest? Request, IResult? Error) Validate(HttpContext http, AuthorizeParameters parameters, ClientRegistry clients)
     {
-        var client = clients.Find(parameters["client_id"]);
+        string? clientId = parameters[OidcParameterNames.ClientId];
+        MockClient? client = clients.Find(clientId);
         if (client is null)
         {
-            return (null, PageResults.Error(http, "Unknown client", $"No client with client_id '{parameters["client_id"]}' is set up on this mock."));
+            return (null, PageResults.Error(http, Messages.UnknownClientTitle, Format(Messages.UnknownClientFormat, clientId)));
         }
 
-        var redirectUri = parameters["redirect_uri"];
+        string? redirectUri = parameters[OidcParameterNames.RedirectUri];
         if (redirectUri is null || !ClientRegistry.IsRedirectAllowed(client, redirectUri))
         {
-            return (null, PageResults.Error(http, "Redirect URI not allowed", $"'{redirectUri}' is not a redirect URI of client '{client.ClientId}'."));
+            return (null, PageResults.Error(http, Messages.RedirectNotAllowedTitle, Format(Messages.RedirectNotAllowedFormat, redirectUri, client.ClientId)));
         }
 
-        var responseMode = parameters["response_mode"] ?? "query";
-        var request = new ValidatedRequest(
+        string responseMode = parameters[OidcParameterNames.ResponseMode] ?? ProtocolValues.ResponseModeQuery;
+        ValidatedRequest request = new(
             client,
             redirectUri,
-            responseMode == "form_post" ? "form_post" : "query",
-            parameters["scope"] ?? "",
-            parameters["state"],
-            parameters["nonce"],
-            NullIfEmpty(parameters["code_challenge"]),
-            NullIfEmpty(parameters["code_challenge_method"]));
+            responseMode == ProtocolValues.ResponseModeFormPost ? ResponseMode.FormPost : ResponseMode.Query,
+            parameters[OidcParameterNames.Scope] ?? string.Empty,
+            parameters[OidcParameterNames.State],
+            parameters[OidcParameterNames.Nonce],
+            NullIfEmpty(parameters[OidcParameterNames.CodeChallenge]),
+            NullIfEmpty(parameters[OidcParameterNames.CodeChallengeMethod]));
 
         string? problem = null;
-        string code = "invalid_request";
-        if (responseMode is not ("query" or "form_post"))
+        string code = OAuthErrors.InvalidRequest;
+        string challengeMethod = request.CodeChallengeMethod ?? ProtocolValues.PkcePlain;
+        if (responseMode != ProtocolValues.ResponseModeQuery && responseMode != ProtocolValues.ResponseModeFormPost)
         {
-            problem = "response_mode must be query or form_post.";
+            problem = Messages.ResponseModeInvalid;
         }
-        else if (parameters["response_type"] != "code")
+        else if (parameters[OidcParameterNames.ResponseType] != ProtocolValues.ResponseTypeCode)
         {
-            (code, problem) = ("unsupported_response_type", "Only response_type=code is supported.");
+            (code, problem) = (OAuthErrors.UnsupportedResponseType, Messages.ResponseTypeInvalid);
         }
-        else if (!Scopes.Has(request.Scope, "openid"))
+        else if (!Scopes.Has(request.Scope, ScopeNames.OpenId))
         {
-            (code, problem) = ("invalid_scope", "The openid scope is required.");
+            (code, problem) = (OAuthErrors.InvalidScope, Messages.OpenIdScopeMissing);
         }
         else if (client.ClientSecret is null && request.CodeChallenge is null)
         {
-            problem = "A public client (no secret) must use PKCE: send code_challenge.";
+            problem = Messages.PkceRequired;
         }
-        else if (request.CodeChallenge is not null && (request.CodeChallengeMethod ?? "plain") is not ("S256" or "plain"))
+        else if (request.CodeChallenge is not null
+            && challengeMethod != ProtocolValues.PkceS256 && challengeMethod != ProtocolValues.PkcePlain)
         {
-            problem = "code_challenge_method must be S256 or plain.";
+            problem = Messages.PkceMethodInvalid;
         }
 
         return problem is null ? (request, null) : (null, Respond(http, request, ErrorValues(code, problem)));
@@ -217,12 +235,13 @@ public static class OidcEndpoints
     {
         if (request.State is not null)
         {
-            values.Add(new("state", request.State));
+            values.Add(new(OidcParameterNames.State, request.State));
         }
 
-        values.Add(new("iss", IssuerOf(http.Request, http.RequestServices.GetRequiredService<IOptions<MockOptions>>().Value)));
+        MockOptions options = http.RequestServices.GetRequiredService<IOptions<MockOptions>>().Value;
+        values.Add(new(OidcParameterNames.Issuer, IssuerOf(http.Request, options)));
 
-        return request.ResponseMode == "form_post"
+        return request.ResponseMode == ResponseMode.FormPost
             ? PageResults.FormPost(http, request.RedirectUri, values)
             : Results.Redirect(QueryHelpers.AddQueryString(request.RedirectUri, values));
     }
@@ -230,86 +249,89 @@ public static class OidcEndpoints
     private static async Task<IResult> Token(
         HttpContext http, ClientRegistry clients, AuthorizationCodeStore codes, TokenFactory tokens, IOptions<MockOptions> options)
     {
-        http.Response.Headers.CacheControl = "no-store";
+        http.Response.Headers.CacheControl = HttpValues.NoStore;
         if (!http.Request.HasFormContentType)
         {
-            return TokenError("invalid_request", "Send the token request as application/x-www-form-urlencoded.");
+            return TokenError(OAuthErrors.InvalidRequest, Messages.TokenRequestNotForm);
         }
 
-        var form = await http.Request.ReadFormAsync();
-        if (form["grant_type"].ToString() != "authorization_code")
+        IFormCollection form = await http.Request.ReadFormAsync();
+        if (form[OidcParameterNames.GrantType].ToString() != ProtocolValues.GrantTypeAuthorizationCode)
         {
-            return TokenError("unsupported_grant_type", "Only grant_type=authorization_code is supported.");
+            return TokenError(OAuthErrors.UnsupportedGrantType, Messages.GrantTypeInvalid);
         }
 
-        var (clientId, secret) = ClientCredentials(http.Request, form);
-        var client = clients.Find(clientId);
+        (string? clientId, string? secret) = ClientCredentials(http.Request, form);
+        MockClient? client = clients.Find(clientId);
         if (client is null)
         {
-            return TokenError("invalid_client", "Unknown client.", StatusCodes.Status401Unauthorized);
+            return TokenError(OAuthErrors.InvalidClient, Messages.ClientUnknown, StatusCodes.Status401Unauthorized);
         }
 
         if (client.ClientSecret is not null && !SecretEquals(client.ClientSecret, secret))
         {
-            return TokenError("invalid_client", "Wrong or missing client secret.", StatusCodes.Status401Unauthorized);
+            return TokenError(OAuthErrors.InvalidClient, Messages.ClientSecretWrong, StatusCodes.Status401Unauthorized);
         }
 
-        var grant = codes.Redeem(form["code"].ToString());
+        AuthorizationGrant? grant = codes.Redeem(form[OidcParameterNames.Code].ToString());
         if (grant is null)
         {
-            return TokenError("invalid_grant", "The code is unknown, expired or already used.");
+            return TokenError(OAuthErrors.InvalidGrant, Messages.CodeInvalid);
         }
 
         if (grant.ClientId != client.ClientId)
         {
-            return TokenError("invalid_grant", "The code was issued to another client.");
+            return TokenError(OAuthErrors.InvalidGrant, Messages.CodeOtherClient);
         }
 
-        if (grant.RedirectUri != form["redirect_uri"].ToString())
+        if (grant.RedirectUri != form[OidcParameterNames.RedirectUri].ToString())
         {
-            return TokenError("invalid_grant", "redirect_uri differs from the one in the authorization request.");
+            return TokenError(OAuthErrors.InvalidGrant, Messages.RedirectUriMismatch);
         }
 
-        if (grant.CodeChallenge is not null && !PkceMatches(grant.CodeChallenge, grant.CodeChallengeMethod!, form["code_verifier"].ToString()))
+        if (grant.CodeChallenge is not null
+            && !PkceMatches(grant.CodeChallenge, grant.CodeChallengeMethod!, form[OidcParameterNames.CodeVerifier].ToString()))
         {
-            return TokenError("invalid_grant", "The code_verifier does not match the code_challenge.");
+            return TokenError(OAuthErrors.InvalidGrant, Messages.PkceMismatch);
         }
 
-        var set = tokens.Issue(IssuerOf(http.Request, options.Value), grant);
+        TokenSet set = tokens.Issue(IssuerOf(http.Request, options.Value), grant);
         return Results.Json(new JsonObject
         {
-            ["access_token"] = set.AccessToken,
-            ["token_type"] = "Bearer",
-            ["expires_in"] = set.ExpiresIn,
-            ["id_token"] = set.IdToken,
-            ["scope"] = grant.Scope,
+            [OidcParameterNames.AccessToken] = set.AccessToken,
+            [OidcParameterNames.TokenType] = ProtocolValues.TokenTypeBearer,
+            [OidcParameterNames.ExpiresIn] = set.ExpiresIn,
+            [OidcParameterNames.IdToken] = set.IdToken,
+            [OidcParameterNames.Scope] = grant.Scope,
         });
     }
 
     private static async Task<IResult> UserInfo(HttpContext http, TokenFactory tokens, IOptions<MockOptions> options)
     {
         string? token = null;
-        var header = http.Request.Headers.Authorization.ToString();
-        if (header.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
+        string header = http.Request.Headers.Authorization.ToString();
+        if (header.StartsWith(HttpValues.BearerScheme, StringComparison.OrdinalIgnoreCase))
         {
-            token = header["Bearer ".Length..].Trim();
+            token = header[HttpValues.BearerScheme.Length..].Trim();
         }
         else if (HttpMethods.IsPost(http.Request.Method) && http.Request.HasFormContentType)
         {
-            token = (await http.Request.ReadFormAsync())["access_token"].ToString();
+            token = (await http.Request.ReadFormAsync())[OidcParameterNames.AccessToken].ToString();
         }
 
-        var payload = string.IsNullOrEmpty(token) ? null : await tokens.ReadAccessTokenAsync(IssuerOf(http.Request, options.Value), token);
+        JsonObject? payload = string.IsNullOrEmpty(token)
+            ? null
+            : await tokens.ReadAccessTokenAsync(IssuerOf(http.Request, options.Value), token);
         if (payload is null)
         {
-            http.Response.Headers.WWWAuthenticate = "Bearer error=\"invalid_token\"";
+            http.Response.Headers.WWWAuthenticate = HttpValues.InvalidTokenChallenge;
             return Results.Unauthorized();
         }
 
-        var result = new JsonObject { ["sub"] = payload["sub"]?.DeepClone() };
-        foreach (var claim in ProfileClaims.All)
+        JsonObject result = new() { [ClaimNames.Subject] = payload[ClaimNames.Subject]?.DeepClone() };
+        foreach (string claim in ClaimNames.Profile)
         {
-            if (payload.TryGetPropertyValue(claim, out var value))
+            if (payload.TryGetPropertyValue(claim, out JsonNode? value))
             {
                 result[claim] = value?.DeepClone();
             }
@@ -320,16 +342,16 @@ public static class OidcEndpoints
 
     private static (string? ClientId, string? Secret) ClientCredentials(HttpRequest request, IFormCollection form)
     {
-        var header = request.Headers.Authorization.ToString();
-        if (!header.StartsWith("Basic ", StringComparison.OrdinalIgnoreCase))
+        string header = request.Headers.Authorization.ToString();
+        if (!header.StartsWith(HttpValues.BasicScheme, StringComparison.OrdinalIgnoreCase))
         {
-            return (NullIfEmpty(form["client_id"].ToString()), NullIfEmpty(form["client_secret"].ToString()));
+            return (NullIfEmpty(form[OidcParameterNames.ClientId].ToString()), NullIfEmpty(form[OidcParameterNames.ClientSecret].ToString()));
         }
 
         try
         {
-            var raw = Encoding.UTF8.GetString(Convert.FromBase64String(header["Basic ".Length..].Trim()));
-            var colon = raw.IndexOf(':');
+            string raw = Encoding.UTF8.GetString(Convert.FromBase64String(header[HttpValues.BasicScheme.Length..].Trim()));
+            int colon = raw.IndexOf(TextValues.CredentialSeparator, StringComparison.Ordinal);
             return colon < 0
                 ? (null, null)
                 : (Uri.UnescapeDataString(raw[..colon]), Uri.UnescapeDataString(raw[(colon + 1)..]));
@@ -351,19 +373,24 @@ public static class OidcEndpoints
             return false;
         }
 
-        var expected = method == "S256"
+        string expected = method == ProtocolValues.PkceS256
             ? Base64Url.EncodeToString(SHA256.HashData(Encoding.ASCII.GetBytes(verifier)))
             : verifier;
         return string.Equals(expected, challenge, StringComparison.Ordinal);
     }
 
     private static IResult TokenError(string error, string description, int status = StatusCodes.Status400BadRequest) =>
-        Results.Json(new JsonObject { ["error"] = error, ["error_description"] = description }, statusCode: status);
+        Results.Json(
+            new JsonObject { [OidcParameterNames.Error] = error, [OidcParameterNames.ErrorDescription] = description },
+            statusCode: status);
 
     private static List<KeyValuePair<string, string?>> ErrorValues(string error, string description) =>
-        [new("error", error), new("error_description", description)];
+        [new(OidcParameterNames.Error, error), new(OidcParameterNames.ErrorDescription, description)];
 
-    private static JsonArray Array(params string[] values) => new([.. values.Select(v => (JsonNode?)v)]);
+    private static JsonArray Array(params string[] values) => new([.. values.Select(value => (JsonNode?)value)]);
+
+    private static string Format(string format, params object?[] arguments) =>
+        string.Format(CultureInfo.InvariantCulture, format, arguments);
 
     private static string? NullIfEmpty(string? value) => string.IsNullOrEmpty(value) ? null : value;
 }
