@@ -136,7 +136,7 @@ public sealed partial class AspNetCoreClientTests(MockFactory factory) : IClassF
         [GeneratedRegex("<form method=\"post\" action=\"([^\"]+)\">")]
         private static partial Regex FormAction();
 
-        [GeneratedRegex("<input type=\"hidden\" name=\"([^\"]*)\" value=\"([^\"]*)\">")]
+        [GeneratedRegex("<input type=\"hidden\" name=\"([^\"]*)\" value=\"([^\"]*)\"\\s*/?>")]
         private static partial Regex HiddenField();
     }
 }

@@ -78,7 +78,13 @@ public static class OidcEndpoints
         var method = SignInMethods.FromAcrValues(parameters["acr_values"]);
         if (parameters["login_hint"] is not { Length: > 0 } personId)
         {
-            return HtmlPages.Html(http, SignInPage.Render(http, request, parameters, persons, method));
+            return PageResults.Page<SignInPage>(http, new Dictionary<string, object?>
+            {
+                [nameof(SignInPage.Request)] = request,
+                [nameof(SignInPage.Parameters)] = parameters,
+                [nameof(SignInPage.Catalog)] = persons,
+                [nameof(SignInPage.Method)] = method ?? SignInMethods.Itsme,
+            });
         }
 
         return Issue(http, request, parameters, personId, method ?? SignInMethods.Itsme, persons, codes, options.Value, time, loggers);
@@ -102,7 +108,7 @@ public static class OidcEndpoints
 
         if (parameters["mock_person"] is not { Length: > 0 } personId)
         {
-            return HtmlPages.Error(http, "No person chosen", "Choose a test person on the sign-in page.");
+            return PageResults.Error(http, "No person chosen", "Choose a test person on the sign-in page.");
         }
 
         var method = SignInMethods.IsKnown(parameters["mock_method"]) ? parameters["mock_method"]! : SignInMethods.Itsme;
@@ -161,13 +167,13 @@ public static class OidcEndpoints
         var client = clients.Find(parameters["client_id"]);
         if (client is null)
         {
-            return (null, HtmlPages.Error(http, "Unknown client", $"No client with client_id '{parameters["client_id"]}' is set up on this mock."));
+            return (null, PageResults.Error(http, "Unknown client", $"No client with client_id '{parameters["client_id"]}' is set up on this mock."));
         }
 
         var redirectUri = parameters["redirect_uri"];
         if (redirectUri is null || !ClientRegistry.IsRedirectAllowed(client, redirectUri))
         {
-            return (null, HtmlPages.Error(http, "Redirect URI not allowed", $"'{redirectUri}' is not a redirect URI of client '{client.ClientId}'."));
+            return (null, PageResults.Error(http, "Redirect URI not allowed", $"'{redirectUri}' is not a redirect URI of client '{client.ClientId}'."));
         }
 
         var responseMode = parameters["response_mode"] ?? "query";
@@ -217,7 +223,7 @@ public static class OidcEndpoints
         values.Add(new("iss", IssuerOf(http.Request, http.RequestServices.GetRequiredService<IOptions<MockOptions>>().Value)));
 
         return request.ResponseMode == "form_post"
-            ? HtmlPages.FormPost(http, request.RedirectUri, values)
+            ? PageResults.FormPost(http, request.RedirectUri, values)
             : Results.Redirect(QueryHelpers.AddQueryString(request.RedirectUri, values));
     }
 

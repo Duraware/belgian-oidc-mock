@@ -1,0 +1,27 @@
+@* The HTML document around every page. *@
+@inject IHttpContextAccessor HttpContextAccessor
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex">
+    <title>@Title · Belgian OIDC mock</title>
+    <link rel="stylesheet" href="@($"{HttpContextAccessor.HttpContext?.Request.PathBase}/site.css")">
+</head>
+<body>
+    <div class="banner">Mock identity provider · fake test data only · not itsme, not the Belgian eID, not affiliated with either</div>
+    <main>
+        @ChildContent
+    </main>
+</body>
+</html>
+
+@code {
+    [Parameter, EditorRequired]
+    public string Title { get; set; } = "";
+
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+}
