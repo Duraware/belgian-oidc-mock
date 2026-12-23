@@ -112,7 +112,8 @@ internal sealed class PersonCatalog
 
             bool broken = entry[PersonFile.Broken] is JsonValue flag && flag.TryGetValue(out bool value) && value;
             string description = entry[PersonFile.Description].AsString() ?? string.Empty;
-            persons.Add(new TestPerson(id, description, broken, (JsonObject)claims.DeepClone()));
+            string? role = entry[PersonFile.Role].AsString();
+            persons.Add(new TestPerson(id, description, broken, role, (JsonObject)claims.DeepClone()));
         }
 
         return persons;
