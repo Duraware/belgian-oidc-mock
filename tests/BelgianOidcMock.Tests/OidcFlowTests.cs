@@ -12,7 +12,7 @@ using Microsoft.Net.Http.Headers;
 
 public sealed class OidcFlowTests(MockFactory factory) : IClassFixture<MockFactory>
 {
-    private const int PersonCount = 36;
+    private const int PersonCount = 44;
     private const string PersonButton = "class=\"person\"";
 
     private readonly HttpClient mock = factory.CreateMockClient();
@@ -262,6 +262,7 @@ public sealed class OidcFlowTests(MockFactory factory) : IClassFixture<MockFacto
         Assert.DoesNotContain("<script>alert", html, StringComparison.Ordinal);
         Assert.Contains("&lt;script&gt;", html, StringComparison.Ordinal);
         Assert.Contains("Françoise Lefèvre", html, StringComparison.Ordinal);
+        Assert.Contains("Role: Curator", html, StringComparison.Ordinal);
         Assert.Contains("default-src 'none'", response.Headers.GetValues(HeaderNames.ContentSecurityPolicy).Single(), StringComparison.Ordinal);
     }
 

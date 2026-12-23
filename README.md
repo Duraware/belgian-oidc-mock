@@ -21,7 +21,7 @@ It behaves like an identity broker that offers **itsme** and the **Belgian eID**
 Real itsme and eID integrations need a contract, onboarding and real people. This mock lets you build and test the sign-in path of your app, including the hard cases, with no contract and no real people:
 
 - **The same person gets a different `sub` for itsme and for the eID**, as with a real broker, so you can test how your app links two sign-in methods to one person.
-- **36 test persons**: 13 women and 13 men with valid Belgian names and dates (most of them tricky, some plain and common), plus 10 with **broken data** to test how your app rejects it.
+- **44 test persons**: 17 women and 17 men with valid Belgian names and dates (most of them tricky, some plain and common), plus 10 with **broken data** to test how your app rejects it.
 - **No sign-in page in automated tests**: `login_hint=p03` signs in at once.
 
 ## Quick start
@@ -123,6 +123,14 @@ Birthdates marked *relative* move with the calendar, so those persons keep their
 | p24 | Jan Willems | 1992-02-11 | male | Same family name as p16 |
 | p25 | Mia Jacobs | 1983-11-05 | female | Short common names |
 | p26 | Bart Janssens | 1990-06-30 | male | Short common Flemish names |
+| p27 | Wim Claessens | 1980-01-15 | male | Role: Director |
+| p28 | Bram Vercruysse | 1972-03-17 | male | Role: Director |
+| p29 | Jonas Verlinden | 1988-10-24 | male | Role: Founder (sole trader) |
+| p30 | Stef Goethals | 1984-11-25 | male | Role: Founder (sole trader) |
+| p31 | Ine Callewaert | 1975-05-19 | female | Role: Chair |
+| p32 | Femke Vandecasteele | 1986-06-20 | female | Role: Director |
+| p33 | Amira Haddad | 1977-07-21 | female | Role: Director |
+| p34 | Liesbeth Dierickx | 1987-12-26 | female | Role: Curator |
 
 Broken data:
 
@@ -139,7 +147,7 @@ Broken data:
 | b09 | `<script>` in the family name |
 | b10 | Names of over 200 characters |
 
-`GET /persons` returns all of them as JSON, with each person's `sub` per method. To use your own persons, point `Mock:PersonsFile` to a file in the same format as [persons.json](src/BelgianOidcMock/persons.json).
+`GET /persons` returns all of them as JSON, with each person's `sub` per method. To use your own persons, point `Mock:PersonsFile` to a file in the same format as [persons.json](src/BelgianOidcMock/persons.json). A person may have an optional `role`, shown on the sign-in page and in `/persons`; it is not a claim in any token.
 
 ## Configuration
 

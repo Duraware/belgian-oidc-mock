@@ -18,6 +18,7 @@ internal static class PageModels
             person.Id,
             person.Description,
             person.Broken,
+            person.Role,
             person.Gender,
             claims[ClaimNames.Name].ToDisplay(),
             claims[ClaimNames.Birthdate].ToDisplay(),

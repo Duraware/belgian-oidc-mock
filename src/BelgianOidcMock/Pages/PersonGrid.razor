@@ -8,6 +8,10 @@
                 <span class="id">@person.Id</span>
                 <strong>@person.Name</strong>
                 <span>@person.Birthdate · @person.GenderText</span>
+                @if (!string.IsNullOrEmpty(person.Role))
+                {
+                    <span>Role: @person.Role</span>
+                }
                 @if (person.Description.Length > 0)
                 {
                     <span class="note">@person.Description</span>

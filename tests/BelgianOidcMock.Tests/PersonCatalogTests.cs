@@ -9,13 +9,13 @@ using Microsoft.Extensions.DependencyInjection;
 
 public sealed class PersonCatalogTests(MockFactory factory) : IClassFixture<MockFactory>
 {
-    private const int WomenAndMenEach = 13;
+    private const int WomenAndMenEach = 17;
     private const int BrokenPersons = 10;
 
     private readonly PersonCatalog persons = factory.Services.GetRequiredService<PersonCatalog>();
 
     [Fact]
-    public void Has_thirteen_women_thirteen_men_and_ten_broken_persons()
+    public void Has_seventeen_women_seventeen_men_and_ten_broken_persons()
     {
         Assert.Equal(WomenAndMenEach, persons.All.Count(person => !person.Broken && person.Gender == Genders.Female));
         Assert.Equal(WomenAndMenEach, persons.All.Count(person => !person.Broken && person.Gender == Genders.Male));

@@ -8,6 +8,7 @@ public static class PersonFile
     public const string Id = "id";
     public const string Description = "description";
     public const string Broken = "broken";
+    public const string Role = "role";
     public const string Claims = "claims";
     public const string DateFormat = "yyyy-MM-dd";
 

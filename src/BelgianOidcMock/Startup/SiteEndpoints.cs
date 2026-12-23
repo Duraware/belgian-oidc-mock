@@ -37,6 +37,7 @@ internal static class SiteEndpoints
                 [PersonFile.Id] = person.Id,
                 [PersonFile.Description] = person.Description,
                 [PersonFile.Broken] = person.Broken,
+                [PersonFile.Role] = person.Role,
                 [ClaimNames.Subject] = new JsonObject
                 {
                     [SignInMethodValues.Itsme] = PersonCatalog.SubjectFor(SignInMethod.Itsme, person.Id),
