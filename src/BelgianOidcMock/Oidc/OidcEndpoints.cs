@@ -106,8 +106,6 @@ internal static class OidcEndpoints
         {
             return PageResults.Page<SignInPage>(http, new Dictionary<string, object?>
             {
-                [nameof(SignInPage.ClientId)] = request.Client.ClientId,
-                [nameof(SignInPage.RedirectUri)] = request.RedirectUri,
                 [nameof(SignInPage.HiddenFields)] = parameters.RequestValues,
                 [nameof(SignInPage.Persons)] = PageModels.PersonRows(persons),
                 [nameof(SignInPage.Method)] = method,
