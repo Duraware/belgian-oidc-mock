@@ -8,6 +8,7 @@ public sealed record PersonRow(
     string Id,
     string Description,
     bool Broken,
+    string? Role,
     string? Gender,
     string Name,
     string Birthdate,
